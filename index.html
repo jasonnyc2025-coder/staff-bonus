@@ -144,6 +144,10 @@ table.t th{font-size:12px;color:var(--sub);font-weight:500}
     </div>
     <div id="gbtn" style="display:flex;justify-content:center;min-height:44px"></div>
     <div id="login-note" class="sub" style="margin-top:10px"></div>
+    <div style="border-top:1px solid var(--line);margin-top:16px;padding-top:14px">
+      <button class="btn ghost" id="btn-demo" style="width:100%">先试用（不登录）</button>
+      <div class="sub" style="margin-top:6px">带示例数据，所有功能都能用；数据只存在这台设备上</div>
+    </div>
   </div>
 </div>
 
@@ -222,6 +226,7 @@ let cfg = lsGet(CFG_KEY, null);         // { url, token, name, email, picture, s
 function saveCfg() { lsSet(CFG_KEY, cfg); }
 
 async function api(path, opt = {}) {
+  if (cfg && cfg.demo) return demoApi(path, opt);
   const ctl = new AbortController();
   const tm = setTimeout(() => ctl.abort(), opt.timeout || 20000);
   try {
@@ -236,6 +241,99 @@ async function api(path, opt = {}) {
     if (!r.ok) { const e = new Error(j.error || ('服务器错误 ' + r.status)); e.status = r.status; throw e; }
     return j;
   } finally { clearTimeout(tm); }
+}
+
+// ───────────────────────── demo (no login, local only) ─────────────────────────
+// A tiny stand-in for the server, kept in this browser's localStorage.
+const DEMO_KEY = 'staffbonus.demo';
+const DEMO_USER = { name: '试用者', email: 'demo@local' };
+function demoDb() {
+  let db = lsGet(DEMO_KEY, null);
+  if (!db) { db = { rev: 0, logId: 0, records: {}, log: [], members: [{ email: DEMO_USER.email, name: DEMO_USER.name, role: 'owner' }] }; demoSeed(db); lsSet(DEMO_KEY, db); }
+  return db;
+}
+function demoWrite(db, id, data, deleted, who = DEMO_USER, at = new Date().toISOString()) {
+  const old = db.records[id] && !db.records[id].deleted ? db.records[id].data : null;
+  const skip = new Set(['modified', 'modifiedBy']);
+  const action = deleted ? 'delete' : old ? 'update' : 'create';
+  const changes = {};
+  if (deleted) changes._snapshot = old || data;
+  else for (const k of new Set([...Object.keys(old || {}), ...Object.keys(data || {})])) {
+    if (skip.has(k)) continue;
+    const a = old ? old[k] : undefined, b = data[k];
+    if ((a ?? '') !== (b ?? '')) changes[k] = [a ?? null, b ?? null];
+  }
+  db.rev++;
+  db.records[id] = { id, data, deleted: !!deleted, rev: db.rev, modifiedAt: at, modifiedBy: who.email };
+  if (action === 'delete' || Object.keys(changes).length) db.log.unshift({ id: ++db.logId, at, name: who.name, email: who.email, recId: id, action, changes });
+  return db.rev;
+}
+function demoSeed(db) {
+  const Y = THIS_YEAR, boss = { name: '老板', email: 'boss@demo' }, hr = { name: '人事 小林', email: 'hr@demo' };
+  const day = (y, m, d) => new Date(y, m - 1, d, 10, 30).toISOString();
+  const people = [
+    ['王小明', 'Bergsoe Metals', '生产', '班长', '2019-04-01', 16000],
+    ['李娜', 'Bergsoe Metals', '财务', '会计', '2020-07-15', 20000],
+    ['张伟', 'Bergsoe Metals', '生产', '操作工', '2022-02-10', 12000],
+    ['Somchai', 'Panyaraksa', '化验', '化验员', '2018-09-01', 14000],
+    ['陈刚', 'Panyaraksa', '行政', '主管', '2017-03-20', 24000],
+    ['Nok', 'Panyaraksa', '仓库', '仓管', '2021-11-01', 11000],
+  ];
+  const plan = [[5, 3, 4, 6, 3, 5], [6, 4, 5, 4, 3, 6]];   // raise % for Y-2, Y-1
+  const bon = [[1.5, 2, 1, 1.5, 2, 1], [2, 2, 1.2, 1.8, 2.2, 1.2]];  // months of salary
+  people.forEach(([name, company, dept, position, hireDate, base], i) => {
+    const eid = 'demo' + (i + 1);
+    demoWrite(db, 'emp:' + eid, { name, company, dept, position, hireDate, baseSalary: base, active: true }, false, boss, day(Y - 2, 1, 5));
+    let sal = base;
+    [Y - 2, Y - 1].forEach((y, k) => {
+      const after = Math.round(sal * (1 + plan[k][i] / 100) / 10) * 10;
+      demoWrite(db, `yr:${eid}:${y}`, { raisePct: plan[k][i], salaryAfter: after, bonus: Math.round(after * bon[k][i] / 100) * 100 }, false, k ? hr : boss, day(y, 12, 20 + i));
+      sal = after;
+    });
+  });
+  // this year: two filled in, one edited afterwards
+  demoWrite(db, `yr:demo1:${Y}`, { raisePct: 5, salaryAfter: 18710, bonus: 35000 }, false, hr, day(Y, 11, 20));
+  demoWrite(db, `yr:demo1:${Y}`, { raisePct: 5, salaryAfter: 18710, bonus: 38000, note: '全年无事故' }, false, boss, day(Y, 11, 22));
+  demoWrite(db, `yr:demo2:${Y}`, { raisePct: 4, salaryAfter: 22720, bonus: 45000 }, false, boss, day(Y, 11, 22));
+  db.members.push({ email: hr.email, name: hr.name, role: 'editor' });
+}
+async function demoApi(path, opt = {}) {
+  const db = demoDb(), m = opt.method || 'GET';
+  const u = new URL(path, 'http://x'); const parts = u.pathname.split('/').filter(Boolean);  // api bonus <book> <what> [arg]
+  const save = () => lsSet(DEMO_KEY, db);
+  if (u.pathname === '/api/bonus/books') return { books: [{ id: 'demo', name: '员工奖金', role: 'owner' }] };
+  const what = parts[3];
+  if (what === 'sync') { const since = Number(u.searchParams.get('since')) || 0; return { rev: db.rev, records: Object.values(db.records).filter(r => r.rev > since) }; }
+  if (what === 'records' && m === 'PUT') {
+    const accepted = opt.body.records.map(r => ({ id: r.id, rev: demoWrite(db, r.id, r.data, r.deleted) }));
+    save(); return { accepted, rejected: [] };
+  }
+  if (what === 'log') {
+    const lim = Number(u.searchParams.get('limit')) || 100, before = Number(u.searchParams.get('before')) || Infinity, rp = u.searchParams.get('rec');
+    return { log: db.log.filter(l => l.id < before && (!rp || l.recId.startsWith(rp))).slice(0, lim) };
+  }
+  if (what === 'members') {
+    if (m === 'POST') {
+      const email = String(opt.body.email || '').trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+$/.test(email)) throw new Error('邮箱格式不对');
+      if (!db.members.some(x => x.email === email)) { db.members.push({ email, role: 'editor' }); db.log.unshift({ id: ++db.logId, at: new Date().toISOString(), ...DEMO_USER, recId: 'member', action: 'invite', changes: { email: [null, email] } }); }
+      save(); return { ok: true };
+    }
+    if (m === 'DELETE') {
+      const email = decodeURIComponent(parts[4] || '');
+      db.members = db.members.filter(x => x.email !== email || x.role === 'owner');
+      db.log.unshift({ id: ++db.logId, at: new Date().toISOString(), ...DEMO_USER, recId: 'member', action: 'remove', changes: { email: [email, null] } });
+      save(); return { ok: true };
+    }
+    return { role: 'owner', members: db.members };
+  }
+  throw new Error('试用模式不支持这个操作');
+}
+function startDemo() { cfg = Object.assign({ url: cfg && cfg.url }, { demo: true, token: 'demo' }, DEMO_USER); saveCfg(); start(); }
+function resetDemo() {
+  localStorage.removeItem(DEMO_KEY);
+  try { localStorage.removeItem('staffbonus.data.demo.' + DEMO_USER.email); } catch {}
+  store = {}; pending = {}; rev = 0; stopSync(); start();
 }
 
 function showView(v) { ['login', 'lock', 'app'].forEach(x => $('#v-' + x).classList.toggle('hidden', x !== v)); }
@@ -253,6 +351,7 @@ async function showLogin(msg) {
   $('#login-note').textContent = msg || (srv.value ? '' : '填写服务器地址（和 Handy Note 相同）');
   if (srv.value) renderGoogleBtn(srv.value);
 }
+$('#btn-demo').onclick = startDemo;
 $('#srv').addEventListener('change', e => { const u = e.target.value.trim().replace(/\/$/, ''); if (u) renderGoogleBtn(u); });
 async function renderGoogleBtn(url) {
   const note = $('#login-note'), box = $('#gbtn'); box.innerHTML = ''; note.textContent = '正在连接服务器…';
@@ -277,7 +376,9 @@ async function onGoogle(resp, url) {
 }
 function logout() {
   stopSync();
+  const wasDemo = cfg && cfg.demo;
   cfg = { url: cfg && cfg.url }; saveCfg();
+  if (wasDemo) return showLogin('已退出试用（示例数据还留在本机，下次试用会接着用）');
   try { google.accounts.id.disableAutoSelect(); } catch {}
   showLogin('已退出');
 }
@@ -419,6 +520,13 @@ async function pushNow() {
 }
 const flashIds = new Set();
 async function pollLoop() {
+  if (cfg.demo) {
+    const j = await demoApi(`/api/bonus/${book.id}/sync?since=${rev}`);
+    let changed = false;
+    for (const x of j.records) { if (!pending[x.id]) { store[x.id] = x; changed = true; } }
+    rev = j.rev; persist(); if (changed) render(true);
+    setDot('ok', '试用模式：数据只存在本机'); return;
+  }
   while (syncOn) {
     pollCtl = new AbortController();
     try {
@@ -449,7 +557,7 @@ async function pollLoop() {
 
 // ───────────────────────── start ─────────────────────────
 async function start() {
-  if (!cfg || !cfg.url || !cfg.token) return showLogin();
+  if (!cfg || !cfg.token || (!cfg.url && !cfg.demo)) return showLogin();
   try {
     const j = await api('/api/bonus/books');
     if (!j.books.length) return showLogin('这个账号还没有被邀请到任何账本');
@@ -465,7 +573,7 @@ async function start() {
     toast('离线模式：显示本机缓存');
   }
   restore();
-  $('#h-title').textContent = book.ownerName && book.role !== 'owner' ? `员工奖金 · ${book.ownerName}` : '员工奖金';
+  $('#h-title').textContent = cfg.demo ? '员工奖金 · 试用' : book.ownerName && book.role !== 'owner' ? `员工奖金 · ${book.ownerName}` : '员工奖金';
   const go = () => { showView('app'); render(); syncOn = true; pollLoop(); pushNow(); };
   if (lsGet(PIN_KEY, '')) askPin('unlock', go); else go();
 }
@@ -794,7 +902,9 @@ function viewSet() {
   <div class="card"><div class="row">
     <div class="av">${cfg.picture ? `<img src="${esc(cfg.picture)}" referrerpolicy="no-referrer" alt="">` : esc((cfg.name || '?').slice(0, 1))}</div>
     <div class="grow"><b>${esc(cfg.name || '')}</b><div class="sub">${esc(cfg.email || '')}</div></div>
-    <button class="btn ghost sm" data-act="logout">退出</button></div></div>
+    <button class="btn ghost sm" data-act="logout">${cfg.demo ? '退出试用' : '退出'}</button></div>
+    ${cfg.demo ? `<div class="sub" style="margin-top:10px;padding:10px;background:#fff7e6;border-radius:10px;color:#8a5a00">现在是<b>试用模式</b>：示例数据只存在这台设备上，不会同步给别人。正式使用要用 Google 登录。
+      <div style="margin-top:8px"><button class="btn ghost sm" data-act="demo-reset">恢复示例数据</button></div></div>` : ''}</div>
 
   <div class="card"><h2 style="margin:0 0 4px;font-size:17px">共享成员</h2>
     <div class="sub" style="margin-bottom:8px">${book.role === 'owner' ? '被邀请的人可以一起查看、填写和修改这个账本' : `这是 ${esc(book.ownerName || book.ownerEmail || '')} 的账本`}</div>
@@ -818,7 +928,7 @@ function viewSet() {
     <div class="row"><div class="grow">打开时要求输入密码<div class="sub">离开 3 分钟后自动锁定（只在本机有效）</div></div>
       ${hasPin ? '<button class="btn ghost sm" data-act="pin-clear">关闭密码</button>' : '<button class="btn sm" data-act="pin-set">设置密码</button>'}</div>
   </div>
-  <div class="sub" style="text-align:center">服务器：${esc(cfg.url)}<br>数据保存在你自己的服务器上，GitHub 上只有程序本身</div>`;
+  <div class="sub" style="text-align:center">${cfg.demo ? '试用模式：数据只存在这台设备的浏览器里' : `服务器：${esc(cfg.url)}<br>数据保存在你自己的服务器上，GitHub 上只有程序本身`}</div>`;
 }
 async function loadMembers() {
   try {
@@ -903,13 +1013,15 @@ function bind() {
   $$('.li[data-eid]', m).forEach(el => el.onclick = () => openEmp(el.dataset.eid));
   const to = $('[data-act="toggle-off"]', m); if (to) to.onclick = () => { showInactive = !showInactive; render(); };
   const sy = $('#sum-y', m); if (sy) sy.onchange = () => { curYear = Number(sy.value); lsSet('staffbonus.year', curYear); render(); };
-  const lo = $('[data-act="logout"]', m); if (lo) lo.onclick = () => { if (confirm('退出登录？')) logout(); };
+  const lo = $('[data-act="logout"]', m); if (lo) lo.onclick = () => { if (confirm(cfg.demo ? '退出试用？' : '退出登录？')) logout(); };
+  const dr = $('[data-act="demo-reset"]', m); if (dr) dr.onclick = () => { if (confirm('清掉试用时改过的内容，恢复成原来的示例数据？')) resetDemo(); };
   const ib = $('#inv-btn', m); if (ib) ib.onclick = async () => {
     const em = $('#inv-email').value.trim(); if (!em) return;
     try { await api(`/api/bonus/${book.id}/members`, { method: 'POST', body: { email: em } }); $('#inv-email').value = ''; toast('已邀请 ' + em + '，把邀请链接发给对方'); loadMembers(); }
     catch (e) { toast(e.message); }
   };
   const il = $('#inv-link', m); if (il) il.onclick = async () => {
+    if (cfg.demo) { toast('试用模式不能发邀请链接，登录后才能和同事共享'); return; }
     const link = inviteLink();
     try { if (navigator.share) await navigator.share({ title: '员工奖金', text: '用你的 Google 账号登录', url: link }); else { await navigator.clipboard.writeText(link); toast('链接已复制'); } }
     catch { try { await navigator.clipboard.writeText(link); toast('链接已复制'); } catch { prompt('复制这个链接', link); } }
