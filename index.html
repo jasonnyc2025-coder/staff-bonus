@@ -754,8 +754,10 @@ function viewEmps() {
       <div class="grow"><div><b>${esc(e.name)}</b> ${e.active === false ? '<span class="tag off">已离职</span>' : ''}</div>
         <div class="sub">${esc([e.company, e.dept, e.position].filter(Boolean).join(' · '))}</div></div>
       <div style="text-align:right"><div class="money">${baht(currentSalary(e.id))}</div>
-        <div class="sub money">${last ? `${last[0]} 奖金 ${baht(last[1].bonus)}` : ''}</div></div></div>`;
+        <div class="sub money">${last ? `${last[0]} 奖金 ${baht(last[1].bonus)}` : ''}</div></div>
+      <div style="color:var(--sub);font-size:22px;line-height:1;padding-left:2px">›</div></div>`;
   }).join('') : '<div class="empty">没有员工</div>'}
+  ${list.length ? '<div class="sub" style="text-align:center;padding:8px 0 4px;border-top:1px solid var(--line)">点员工可以查看历年记录、修改资料或删除</div>' : ''}
   </div>
   ${nOff ? `<div style="text-align:center"><button class="btn ghost sm" data-act="toggle-off">${showInactive ? '隐藏' : '显示'}已离职（${nOff}）</button></div>` : ''}`;
 }
@@ -801,7 +803,7 @@ function openEmp(eid) {
     return `<tr><td>${y}</td><td class="money">${baht(b)}</td><td class="${p > 0 ? 'up' : p < 0 ? 'down' : ''}">${pct(p)}</td><td class="money">${baht(r.salaryAfter)}</td><td class="money">${baht(r.bonus)}</td></tr>`;
   }).join('');
   const totalBonus = ys.reduce((a, y) => a + ((yr(eid, y) || {}).bonus || 0), 0);
-  sheet(`<button class="x" data-close>✕</button><h2>${esc(e.name)}</h2>
+  sheet(`<button class="x" data-close>✕</button><button class="btn danger sm" id="e-del-top" style="float:right;margin-right:8px">🗑 删除</button><h2>${esc(e.name)}</h2>
     <div class="card" style="padding:10px 12px">
       <div class="row"><div class="grow"><div class="sub">当前月薪</div><div style="font-size:20px;font-weight:700" class="money">${baht(currentSalary(eid))}</div></div>
       <div style="text-align:right"><div class="sub">历年奖金合计</div><div style="font-size:20px;font-weight:700" class="money">${baht(totalBonus)}</div></div></div>
@@ -809,14 +811,15 @@ function openEmp(eid) {
     </div>
     <h3 style="font-size:15px;margin:14px 0 8px">基本资料</h3>
     ${empForm(e)}
-    <div class="row"><button class="btn grow" id="e-save">保存修改</button><button class="btn danger" id="e-del">删除</button></div>
+    <div class="row"><button class="btn grow" id="e-save">保存修改</button><button class="btn danger" id="e-del">🗑 删除员工</button></div>
     <h3 style="font-size:15px;margin:16px 0 4px">修改记录</h3><div id="e-log" class="sub">加载中…</div>`, root => {
     $('#e-save', root).onclick = () => {
       const d = readEmpForm(root, rec('emp:' + eid)); if (!d.name) { toast('请填写姓名'); return; }
       put('emp:' + eid, d); closeSheet(); render(); toast('已保存');
     };
+    $('#e-del-top', root).onclick = () => $('#e-del', root).click();
     $('#e-del', root).onclick = () => {
-      if (!confirm(`确定删除「${e.name}」和他所有年份的记录吗？\n（如果只是离职，取消勾选「在职」就行，历史会保留）`)) return;
+      if (!confirm(`确定删除「${e.name}」和这个人所有年份的记录吗？\n（如果只是离职，取消勾选「在职」就行，历史会保留）`)) return;
       yearsOf(eid).forEach(y => put(`yr:${eid}:${y}`, yr(eid, y) || {}, true));
       put('emp:' + eid, rec('emp:' + eid), true); closeSheet(); render(); toast('已删除');
     };
@@ -864,6 +867,7 @@ function showVal(k, v) {
   if (k === 'active') return v ? '是' : '否';
   return String(v);
 }
+const deletedNames = {};   // emp id -> name, learned from delete snapshots in the log
 function logHtml(l) {
   const when = new Date(l.at).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
   const who = esc(l.name || l.email);
@@ -873,7 +877,8 @@ function logHtml(l) {
   } else {
     const p = l.recId.split(':'); const e = emp(p[1]);
     const snap = l.changes && l.changes._snapshot;
-    const nm = e ? e.name : (snap && snap.name) || '（已删除的员工）';
+    if (p[0] === 'emp' && snap && snap.name) deletedNames[p[1]] = snap.name;
+    const nm = e ? e.name : (snap && snap.name) || deletedNames[p[1]] || '（已删除的员工）';
     const tgt = p[0] === 'emp' ? `员工「${esc(nm)}」` : `「${esc(nm)}」${p[2]} 年`;
     what = { create: '新增了 ', update: '修改了 ', delete: '删除了 ' }[l.action] + tgt;
     if (l.action !== 'delete') ch = Object.entries(l.changes || {}).filter(([k]) => !['empId', 'year'].includes(k))
