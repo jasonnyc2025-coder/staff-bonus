@@ -14,8 +14,8 @@
 <style>
 :root{
   --bg:#f4f6f9; --card:#fff; --ink:#1c2330; --sub:#6b7484; --line:#e3e7ee;
-  --pri:#1f3a5f; --pri2:#2f5d92; --acc:#c8862a; --ok:#2e8b57; --bad:#c0392b;
-  --up:#2e8b57; --radius:14px;
+  --pri:#1f3a5f; --pri2:#2f5d92; --acc:#c8862a; --ok:#2e8b57; --bad:#c0392b; --warn:#b7791f;
+  --radius:14px;
   --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
 }
 *{box-sizing:border-box}
@@ -24,7 +24,6 @@ button{font:inherit;cursor:pointer}
 input,select,textarea{font:inherit;color:inherit}
 .hidden{display:none!important}
 
-/* header */
 header{position:sticky;top:0;z-index:20;background:var(--pri);color:#fff;padding:calc(10px + var(--safe-t)) 14px 10px;display:flex;align-items:center;gap:10px}
 header h1{font-size:17px;margin:0;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hbtn{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:10px;padding:6px 10px;font-size:14px}
@@ -45,120 +44,98 @@ nav.tabs button.on{color:var(--pri2);font-weight:600}
 .btn.ghost{background:#eef2f7;color:var(--pri)}
 .btn.danger{background:#fbeceb;color:var(--bad)}
 .btn.sm{padding:6px 10px;font-size:13px}
-.chip{flex:none;white-space:nowrap;border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 12px;font-size:13px;color:var(--sub)}
+.chip{flex:none;white-space:nowrap;border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 14px;font-size:14px;color:var(--sub)}
 .chip.on{background:var(--pri);border-color:var(--pri);color:#fff}
-.field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
 .field label{font-size:12px;color:var(--sub)}
-.inp{border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:#fff;width:100%;outline:none}
+.inp{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff;width:100%;outline:none}
 .inp:focus{border-color:var(--pri2);box-shadow:0 0 0 3px rgba(47,93,146,.12)}
 .num{text-align:right;font-variant-numeric:tabular-nums}
 .money{font-variant-numeric:tabular-nums;white-space:nowrap}
-.up{color:var(--up)} .down{color:var(--bad)}
 
-/* year toolbar */
-.yearbar{display:flex;align-items:center;gap:8px;margin-bottom:10px}
-.yearbar .y{font-size:22px;font-weight:700;color:var(--pri);min-width:70px;text-align:center}
-.yearbar button{border:0;background:#fff;border-radius:10px;width:36px;height:36px;font-size:18px;color:var(--pri);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.years{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;align-items:center}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
 .stat{background:#fff;border-radius:12px;padding:10px 12px;box-shadow:0 1px 2px rgba(20,30,50,.05)}
-.stat .k{font-size:12px;color:var(--sub)} .stat .v{font-size:18px;font-weight:700;margin-top:2px}
+.stat .k{font-size:12px;color:var(--sub)} .stat .v{font-size:19px;font-weight:700;margin-top:2px}
+.stat .s{font-size:12px;color:var(--sub)}
 @media(min-width:700px){.stats{grid-template-columns:repeat(4,1fr)}}
-.filters{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px}
-.filters .inp{max-width:200px;padding:6px 10px}
 
-/* year entry rows */
-.er{background:#fff;border-radius:12px;padding:12px;margin-bottom:8px;box-shadow:0 1px 2px rgba(20,30,50,.05);border-left:4px solid transparent}
-.er.filled{border-left-color:var(--ok)}
-.er.flash{animation:flash 1.6s}
-@keyframes flash{0%{background:#fff4d6}100%{background:#fff}}
-.er-h{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
-.er-h .n{font-weight:600;font-size:16px}
-.er-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.er-g .field{margin:0}
-.er-g .before{grid-column:1/-1;display:flex;justify-content:space-between;font-size:13px;color:var(--sub);background:#f6f8fb;border-radius:8px;padding:6px 10px}
-.er-g .note{grid-column:1/-1}
-@media(min-width:900px){
-  .er{display:grid;grid-template-columns:200px 1fr;gap:12px;align-items:center}
-  .er-h{flex-direction:column;align-items:flex-start;gap:0;margin:0}
-  .er-g{grid-template-columns:150px 110px 140px 140px 1fr;align-items:end}
-  .er-g .before{grid-column:auto;flex-direction:column;background:none;padding:0}
-  .er-g .note{grid-column:auto}
+/* company block */
+.co{background:#fff;border-radius:var(--radius);box-shadow:0 1px 2px rgba(20,30,50,.06);margin-bottom:12px;overflow:hidden}
+.co-h{display:flex;align-items:center;gap:8px;padding:11px 14px;background:#eaf3e2;border-bottom:1px solid #d6e6c8}
+.co-h b{font-size:16px}
+.co-h .tot{margin-left:auto;font-weight:700;font-size:16px}
+.r{display:grid;grid-template-columns:26px 1fr auto;grid-template-areas:"no nm amt" "no acct st";column-gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer;align-items:center}
+.r:last-child{border-bottom:0}
+.r:active{background:#f6f8fb}
+.r .no{grid-area:no;color:var(--sub);font-size:13px;text-align:right}
+.r .nm{grid-area:nm;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r .acct{grid-area:acct;font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r .amt{grid-area:amt;text-align:right;font-weight:600}
+.r .st{grid-area:st;text-align:right;font-size:13px;white-space:nowrap}
+@media(min-width:760px){
+  .r{grid-template-columns:30px minmax(160px,1.6fr) minmax(120px,1fr) 130px 190px;grid-template-areas:"no nm acct amt st"}
+  .r .acct{font-size:14px}.r .st{font-size:14px}
 }
-.pctwrap{position:relative}.pctwrap .inp{padding-right:24px}.pctwrap span{position:absolute;right:9px;top:50%;transform:translateY(-50%);color:var(--sub);font-size:13px}
+.paid{color:var(--ok)} .pending{color:var(--warn)} .none{color:#9aa4b2} .empty{color:#b9c0cb}
+.warn{color:var(--warn);font-weight:600}
+.r.flash{animation:flash 1.6s}
+@keyframes flash{0%{background:#fff4d6}100%{background:#fff}}
 
-/* lists */
-.li{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line)}
-.li:last-child{border-bottom:0}
-.av{width:36px;height:36px;border-radius:50%;background:#dfe7f1;color:var(--pri);display:flex;align-items:center;justify-content:center;font-weight:600;flex:none;overflow:hidden}
-.av img{width:100%;height:100%;object-fit:cover}
-.tag{font-size:11px;border-radius:6px;padding:1px 6px;background:#eef2f7;color:var(--pri)}
-.tag.off{background:#f3e9e8;color:var(--bad)}
-table.t{width:100%;border-collapse:collapse;font-size:14px}
-table.t th,table.t td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-table.t th:first-child,table.t td:first-child{text-align:left}
-table.t th{font-size:12px;color:var(--sub);font-weight:500}
+/* compare table */
 .tscroll{overflow-x:auto}
-.bar{height:8px;border-radius:4px;background:var(--acc);min-width:2px}
-
-/* log */
-.lg{padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
-.lg .when{font-size:12px;color:var(--sub)}
-.lg .ch{font-size:13px;color:#3a4250;margin-top:2px}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+table.t th,table.t td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.t th:nth-child(2),table.t td:nth-child(2){text-align:left}
+table.t th{font-size:12px;color:var(--sub);font-weight:500}
+table.t td.c{cursor:pointer}
+table.t td.c .d{font-size:11px;color:var(--sub);font-weight:400}
+table.t tr.tot td{font-weight:700;background:#f4f9ef}
+.empty-st{text-align:center;color:var(--sub);padding:30px 10px}
 
 /* sheet */
 .mask{position:fixed;inset:0;background:rgba(15,22,35,.45);z-index:50;display:flex;align-items:flex-end;justify-content:center}
-.sheet{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 14px calc(18px + var(--safe-b))}
+.sheet{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 14px calc(18px + var(--safe-b))}
 @media(min-width:700px){.mask{align-items:center}.sheet{border-radius:18px}}
-.sheet h2{margin:0 0 12px;font-size:18px}
-.sheet .x{float:right;border:0;background:#e6eaf0;border-radius:50%;width:30px;height:30px}
+.sheet h2{margin:0 0 2px;font-size:18px}
+.sheet .x{float:right;border:0;background:#e6eaf0;border-radius:50%;width:32px;height:32px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+.seg button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 0;font-size:15px}
+.seg button.on[data-s=paid]{background:var(--ok);border-color:var(--ok);color:#fff}
+.seg button.on[data-s=pending]{background:var(--warn);border-color:var(--warn);color:#fff}
+.seg button.on[data-s=none]{background:#7d8796;border-color:#7d8796;color:#fff}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.acctbox{display:flex;align-items:center;gap:8px;background:#fff;border-radius:10px;padding:10px 12px;margin:10px 0 12px}
+.note-warn{background:#fff7e6;color:#8a5a00;border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:10px}
 
-/* toast */
 #toast{position:fixed;left:50%;bottom:calc(90px + var(--safe-b));transform:translateX(-50%);background:rgba(20,28,40,.92);color:#fff;padding:9px 16px;border-radius:12px;font-size:14px;z-index:80;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.show{opacity:1}
 
-/* login / lock */
 .center{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
 .login{max-width:380px;width:100%;text-align:center}
 .login h1{color:var(--pri);margin:8px 0 4px}
-.lockpad{display:grid;grid-template-columns:repeat(3,72px);gap:14px;justify-content:center;margin-top:20px}
-.lockpad button{height:72px;border-radius:50%;border:0;background:#fff;font-size:24px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
-.pins{display:flex;gap:12px;justify-content:center;margin-top:16px}
-.pins i{width:14px;height:14px;border-radius:50%;border:2px solid var(--pri2)}
-.pins i.f{background:var(--pri2)}
-.empty{text-align:center;color:var(--sub);padding:30px 10px}
-.masked .money,.masked .mv{filter:blur(6px)}
+.masked .mv{filter:blur(6px)}
 </style>
 </head>
 <body>
 
-<!-- Login -->
+<!-- Start -->
 <div id="v-login" class="center hidden">
   <div class="login card">
     <img src="icon-192.png" width="64" height="64" alt="" style="border-radius:14px">
     <h1>员工奖金</h1>
-    <div class="sub" style="margin-bottom:16px">年终奖与调薪记录 · 用 Google 账号登录</div>
-    <div class="field" style="text-align:left">
-      <label>服务器地址</label>
-      <input id="srv" class="inp" placeholder="https://your-server.com" autocapitalize="off" autocomplete="off">
+    <div class="sub" style="margin-bottom:16px">额外奖金 · 发放记录</div>
+    <button class="btn" id="btn-local" style="width:100%;padding:12px">开始使用（数据存在这台设备）</button>
+    <div class="sub" style="margin-top:6px">不用登录，马上能用</div>
+    <div style="border-top:1px solid var(--line);margin-top:16px;padding-top:14px;text-align:left">
+      <div class="sub" style="margin-bottom:8px;text-align:center">或者用 Google 登录（可以和同事共享）</div>
+      <div class="field">
+        <label>服务器地址</label>
+        <input id="srv" class="inp" placeholder="https://your-server.com" autocapitalize="off" autocomplete="off">
+      </div>
+      <div id="gbtn" style="display:flex;justify-content:center;min-height:44px"></div>
+      <div id="login-note" class="sub" style="margin-top:6px;text-align:center"></div>
     </div>
-    <div id="gbtn" style="display:flex;justify-content:center;min-height:44px"></div>
-    <div id="login-note" class="sub" style="margin-top:10px"></div>
-    <div style="border-top:1px solid var(--line);margin-top:16px;padding-top:14px">
-      <button class="btn ghost" id="btn-demo" style="width:100%">先试用（不登录）</button>
-      <div class="sub" style="margin-top:6px">带示例数据，所有功能都能用；数据只存在这台设备上</div>
-    </div>
-  </div>
-</div>
-
-<!-- PIN lock -->
-<div id="v-lock" class="center hidden">
-  <div class="login">
-    <img src="icon-192.png" width="56" height="56" alt="" style="border-radius:12px">
-    <h2 style="margin:10px 0 0;color:var(--pri)">输入密码</h2>
-    <div class="pins" id="pins"></div>
-    <div id="lock-note" class="sub" style="margin-top:8px;min-height:20px"></div>
-    <div class="lockpad" id="lockpad"></div>
   </div>
 </div>
 
@@ -167,15 +144,12 @@ table.t th{font-size:12px;color:var(--sub);font-weight:500}
   <header>
     <h1 id="h-title">员工奖金</h1>
     <span class="dot" id="sync-dot" title=""></span>
-    <button class="hbtn" id="btn-mask" title="隐藏金额">👁</button>
-    <button class="hbtn" id="btn-lock" title="锁定">🔒</button>
+    <button class="hbtn" id="btn-mask" title="隐藏金额和账号">👁</button>
   </header>
   <main id="main"></main>
   <nav class="tabs" id="tabs">
-    <button data-tab="year" class="on"><b>📅</b>年度</button>
-    <button data-tab="emps"><b>👥</b>员工</button>
-    <button data-tab="sum"><b>📊</b>汇总</button>
-    <button data-tab="log"><b>🕘</b>记录</button>
+    <button data-tab="year" class="on"><b>💰</b>奖金</button>
+    <button data-tab="cmp"><b>📊</b>历年对比</button>
     <button data-tab="set"><b>⚙️</b>设置</button>
   </nav>
 </div>
@@ -189,44 +163,45 @@ table.t th{font-size:12px;color:var(--sub);font-weight:500}
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const num = v => { if (v === '' || v == null) return null; const n = Number(String(v).replace(/[,\s฿]/g, '')); return Number.isFinite(n) ? n : null; };
+const num = v => { if (v === '' || v == null) return null; if (typeof v === 'number') return Number.isFinite(v) ? v : null; const n = Number(String(v).replace(/[,\s฿]/g, '')); return Number.isFinite(n) && /\d/.test(String(v)) ? n : null; };
 const fmt = n => n == null || !Number.isFinite(n) ? '—' : Math.round(n).toLocaleString('en-US');
 const baht = n => n == null || !Number.isFinite(n) ? '—' : '฿' + fmt(n);
-const pct = n => n == null || !Number.isFinite(n) ? '—' : (Math.round(n * 100) / 100) + '%';
 const uid = () => 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const pad2 = n => String(n).padStart(2, '0');
+const iso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
+const todayIso = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 const THIS_YEAR = new Date().getFullYear();
 let toastT;
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function lsGet(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } }
 function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 const DEFAULT_COMPANIES = ['Bergsoe Metals', 'Panyaraksa'];
-const FIELD_NAMES = { name: '姓名', company: '公司', dept: '部门', position: '职位', hireDate: '入职日期', baseSalary: '起始月薪', active: '在职', note: '备注',
-  salaryBefore: '调薪前月薪', raisePct: '涨幅', salaryAfter: '调薪后月薪', bonus: '年终奖', empId: '员工', year: '年份' };
-const MONEY_FIELDS = new Set(['baseSalary', 'salaryBefore', 'salaryAfter', 'bonus']);
+const BANKS = ['Kbank', 'SCB', 'BBL', 'KTB', 'Krungsri', 'TTB', 'GSB', 'UOB', '中国银行', '工商银行'];
 
 // ───────────────────────── auth / config ─────────────────────────
+// cfg: { local: true }  or  { url, token, name, email, picture }
 const CFG_KEY = 'staffbonus.cloud';
-let cfg = lsGet(CFG_KEY, null);         // { url, token, name, email, picture, scope }
-// Same origin as Handy Note: reuse its server address (and login, if it has one)
+let cfg = lsGet(CFG_KEY, null);
+if (cfg && cfg.demo) { cfg = { url: cfg.url, local: true }; lsSet(CFG_KEY, cfg); }   // old trial mode → local mode
 (function adoptHandyNote() {
   const qs = new URLSearchParams(location.search);
   const s = qs.get('s');
   if (s && /^https?:\/\//.test(s)) {
-    if (!cfg || cfg.url !== s.replace(/\/$/, '')) cfg = { url: s.replace(/\/$/, '') };
-    lsSet(CFG_KEY, cfg);
+    cfg = { url: s.replace(/\/$/, '') }; lsSet(CFG_KEY, cfg);
     history.replaceState(null, '', location.pathname);
   }
-  if (cfg && cfg.token) return;
+  if (cfg && (cfg.token || cfg.local)) return;
   const hn = lsGet('quicknotes.cloud', null);
   if (hn && hn.url) {
     cfg = Object.assign({}, cfg || {}, { url: cfg && cfg.url || hn.url });
-    if (hn.token && (!cfg.url || cfg.url === hn.url)) Object.assign(cfg, { url: hn.url, token: hn.token, name: hn.name, email: hn.email, picture: hn.picture });
+    if (hn.token && cfg.url === hn.url) Object.assign(cfg, { token: hn.token, name: hn.name, email: hn.email, picture: hn.picture });
   }
 })();
 function saveCfg() { lsSet(CFG_KEY, cfg); }
+const LOCAL_USER = { name: '这台设备', email: 'local@device' };
 
 async function api(path, opt = {}) {
-  if (cfg && cfg.demo) return demoApi(path, opt);
+  if (cfg && cfg.local) return localApi(path, opt);
   const ctl = new AbortController();
   const tm = setTimeout(() => ctl.abort(), opt.timeout || 20000);
   try {
@@ -243,101 +218,21 @@ async function api(path, opt = {}) {
   } finally { clearTimeout(tm); }
 }
 
-// ───────────────────────── demo (no login, local only) ─────────────────────────
-// A tiny stand-in for the server, kept in this browser's localStorage.
-const DEMO_KEY = 'staffbonus.demo';
-const DEMO_USER = { name: '试用者', email: 'demo@local' };
-function demoDb() {
-  let db = lsGet(DEMO_KEY, null);
-  if (!db) { db = { rev: 0, logId: 0, records: {}, log: [], members: [{ email: DEMO_USER.email, name: DEMO_USER.name, role: 'owner' }] }; demoSeed(db); lsSet(DEMO_KEY, db); }
-  return db;
-}
-function demoWrite(db, id, data, deleted, who = DEMO_USER, at = new Date().toISOString()) {
-  const old = db.records[id] && !db.records[id].deleted ? db.records[id].data : null;
-  const skip = new Set(['modified', 'modifiedBy']);
-  const action = deleted ? 'delete' : old ? 'update' : 'create';
-  const changes = {};
-  if (deleted) changes._snapshot = old || data;
-  else for (const k of new Set([...Object.keys(old || {}), ...Object.keys(data || {})])) {
-    if (skip.has(k)) continue;
-    const a = old ? old[k] : undefined, b = data[k];
-    if ((a ?? '') !== (b ?? '')) changes[k] = [a ?? null, b ?? null];
-  }
-  db.rev++;
-  db.records[id] = { id, data, deleted: !!deleted, rev: db.rev, modifiedAt: at, modifiedBy: who.email };
-  if (action === 'delete' || Object.keys(changes).length) db.log.unshift({ id: ++db.logId, at, name: who.name, email: who.email, recId: id, action, changes });
-  return db.rev;
-}
-function demoSeed(db) {
-  const Y = THIS_YEAR, boss = { name: '老板', email: 'boss@demo' }, hr = { name: '人事 小林', email: 'hr@demo' };
-  const day = (y, m, d) => new Date(y, m - 1, d, 10, 30).toISOString();
-  const people = [
-    ['王小明', 'Bergsoe Metals', '生产', '班长', '2019-04-01', 16000],
-    ['李娜', 'Bergsoe Metals', '财务', '会计', '2020-07-15', 20000],
-    ['张伟', 'Bergsoe Metals', '生产', '操作工', '2022-02-10', 12000],
-    ['Somchai', 'Panyaraksa', '化验', '化验员', '2018-09-01', 14000],
-    ['陈刚', 'Panyaraksa', '行政', '主管', '2017-03-20', 24000],
-    ['Nok', 'Panyaraksa', '仓库', '仓管', '2021-11-01', 11000],
-  ];
-  const plan = [[5, 3, 4, 6, 3, 5], [6, 4, 5, 4, 3, 6]];   // raise % for Y-2, Y-1
-  const bon = [[1.5, 2, 1, 1.5, 2, 1], [2, 2, 1.2, 1.8, 2.2, 1.2]];  // months of salary
-  people.forEach(([name, company, dept, position, hireDate, base], i) => {
-    const eid = 'demo' + (i + 1);
-    demoWrite(db, 'emp:' + eid, { name, company, dept, position, hireDate, baseSalary: base, active: true }, false, boss, day(Y - 2, 1, 5));
-    let sal = base;
-    [Y - 2, Y - 1].forEach((y, k) => {
-      const after = Math.round(sal * (1 + plan[k][i] / 100) / 10) * 10;
-      demoWrite(db, `yr:${eid}:${y}`, { raisePct: plan[k][i], salaryAfter: after, bonus: Math.round(after * bon[k][i] / 100) * 100 }, false, k ? hr : boss, day(y, 12, 20 + i));
-      sal = after;
-    });
-  });
-  // this year: two filled in, one edited afterwards
-  demoWrite(db, `yr:demo1:${Y}`, { raisePct: 5, salaryAfter: 18710, bonus: 35000 }, false, hr, day(Y, 11, 20));
-  demoWrite(db, `yr:demo1:${Y}`, { raisePct: 5, salaryAfter: 18710, bonus: 38000, note: '全年无事故' }, false, boss, day(Y, 11, 22));
-  demoWrite(db, `yr:demo2:${Y}`, { raisePct: 4, salaryAfter: 22720, bonus: 45000 }, false, boss, day(Y, 11, 22));
-  db.members.push({ email: hr.email, name: hr.name, role: 'editor' });
-}
-async function demoApi(path, opt = {}) {
-  const db = demoDb(), m = opt.method || 'GET';
-  const u = new URL(path, 'http://x'); const parts = u.pathname.split('/').filter(Boolean);  // api bonus <book> <what> [arg]
-  const save = () => lsSet(DEMO_KEY, db);
-  if (u.pathname === '/api/bonus/books') return { books: [{ id: 'demo', name: '员工奖金', role: 'owner' }] };
-  const what = parts[3];
+// Local mode: a tiny stand-in for the server, kept in this browser.
+const LOCAL_KEY = 'staffbonus.local';
+async function localApi(path, opt = {}) {
+  const db = lsGet(LOCAL_KEY, null) || { rev: 0, records: {} };
+  const u = new URL(path, 'http://x'); const what = u.pathname.split('/').filter(Boolean)[3];
+  if (u.pathname === '/api/bonus/books') return { books: [{ id: 'local', name: '员工奖金', role: 'owner' }] };
   if (what === 'sync') { const since = Number(u.searchParams.get('since')) || 0; return { rev: db.rev, records: Object.values(db.records).filter(r => r.rev > since) }; }
-  if (what === 'records' && m === 'PUT') {
-    const accepted = opt.body.records.map(r => ({ id: r.id, rev: demoWrite(db, r.id, r.data, r.deleted) }));
-    save(); return { accepted, rejected: [] };
+  if (what === 'records') {
+    const accepted = opt.body.records.map(r => { db.rev++; db.records[r.id] = { id: r.id, data: r.data, deleted: !!r.deleted, rev: db.rev }; return { id: r.id, rev: db.rev }; });
+    lsSet(LOCAL_KEY, db); return { accepted, rejected: [] };
   }
-  if (what === 'log') {
-    const lim = Number(u.searchParams.get('limit')) || 100, before = Number(u.searchParams.get('before')) || Infinity, rp = u.searchParams.get('rec');
-    return { log: db.log.filter(l => l.id < before && (!rp || l.recId.startsWith(rp))).slice(0, lim) };
-  }
-  if (what === 'members') {
-    if (m === 'POST') {
-      const email = String(opt.body.email || '').trim().toLowerCase();
-      if (!/^[^@\s]+@[^@\s]+$/.test(email)) throw new Error('邮箱格式不对');
-      if (!db.members.some(x => x.email === email)) { db.members.push({ email, role: 'editor' }); db.log.unshift({ id: ++db.logId, at: new Date().toISOString(), ...DEMO_USER, recId: 'member', action: 'invite', changes: { email: [null, email] } }); }
-      save(); return { ok: true };
-    }
-    if (m === 'DELETE') {
-      const email = decodeURIComponent(parts[4] || '');
-      db.members = db.members.filter(x => x.email !== email || x.role === 'owner');
-      db.log.unshift({ id: ++db.logId, at: new Date().toISOString(), ...DEMO_USER, recId: 'member', action: 'remove', changes: { email: [email, null] } });
-      save(); return { ok: true };
-    }
-    return { role: 'owner', members: db.members };
-  }
-  throw new Error('试用模式不支持这个操作');
-}
-function startDemo() { cfg = Object.assign({ url: cfg && cfg.url }, { demo: true, token: 'demo' }, DEMO_USER); saveCfg(); start(); }
-function resetDemo() {
-  localStorage.removeItem(DEMO_KEY);
-  try { localStorage.removeItem('staffbonus.data.demo.' + DEMO_USER.email); } catch {}
-  store = {}; pending = {}; rev = 0; stopSync(); start();
+  throw new Error('本机模式不支持这个操作');
 }
 
-function showView(v) { ['login', 'lock', 'app'].forEach(x => $('#v-' + x).classList.toggle('hidden', x !== v)); }
-
+function showView(v) { ['login', 'app'].forEach(x => $('#v-' + x).classList.toggle('hidden', x !== v)); }
 function loadGSI() {
   return new Promise(res => {
     if (window.google && google.accounts) return res();
@@ -345,13 +240,13 @@ function loadGSI() {
     s.onload = res; s.onerror = res; document.head.appendChild(s);
   });
 }
-async function showLogin(msg) {
-  showView('login');
+function showLogin(msg) {
+  stopSync(); showView('login');
   const srv = $('#srv'); srv.value = (cfg && cfg.url) || '';
-  $('#login-note').textContent = msg || (srv.value ? '' : '填写服务器地址（和 Handy Note 相同）');
+  $('#login-note').textContent = msg || '';
   if (srv.value) renderGoogleBtn(srv.value);
 }
-$('#btn-demo').onclick = startDemo;
+$('#btn-local').onclick = () => { cfg = { url: cfg && cfg.url, local: true }; saveCfg(); start(); };
 $('#srv').addEventListener('change', e => { const u = e.target.value.trim().replace(/\/$/, ''); if (u) renderGoogleBtn(u); });
 async function renderGoogleBtn(url) {
   const note = $('#login-note'), box = $('#gbtn'); box.innerHTML = ''; note.textContent = '正在连接服务器…';
@@ -370,146 +265,98 @@ async function onGoogle(resp, url) {
     const r = await fetch(url + '/api/auth/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_token: resp.credential }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(r.status === 403 ? '这个 Google 账号还没被邀请，请联系账本主人' : (j.error || '登录失败'));
-    cfg = { url, token: j.token, name: j.name, email: j.email, picture: j.picture, scope: j.scope };
+    cfg = { url, token: j.token, name: j.name, email: j.email, picture: j.picture };
     saveCfg(); start();
   } catch (e) { note.textContent = '❌ ' + e.message; }
 }
 function logout() {
   stopSync();
-  const wasDemo = cfg && cfg.demo;
   cfg = { url: cfg && cfg.url }; saveCfg();
-  if (wasDemo) return showLogin('已退出试用（示例数据还留在本机，下次试用会接着用）');
   try { google.accounts.id.disableAutoSelect(); } catch {}
-  showLogin('已退出');
+  showLogin('');
 }
-
-// ───────────────────────── PIN lock ─────────────────────────
-const PIN_KEY = 'staffbonus.pin';
-async function sha(s) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('sb:' + s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
-let pinBuf = '', pinMode = null, pinFirst = '', pinDone = null;
-function buildPad() {
-  const pad = $('#lockpad'); pad.innerHTML = '';
-  ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].forEach(k => {
-    const b = document.createElement('button'); b.textContent = k; if (!k) b.style.visibility = 'hidden';
-    b.onclick = () => pinKey(k); pad.appendChild(b);
-  });
-}
-function drawPins() { $('#pins').innerHTML = [0, 1, 2, 3].map(i => `<i class="${i < pinBuf.length ? 'f' : ''}"></i>`).join(''); }
-function askPin(mode, done) {   // mode: 'unlock' | 'set'
-  pinMode = mode; pinBuf = ''; pinFirst = ''; pinDone = done;
-  $('#v-lock h2').textContent = mode === 'set' ? '设置 4 位密码' : '输入密码';
-  $('#lock-note').textContent = mode === 'set' ? '' : '';
-  buildPad(); drawPins(); showView('lock');
-}
-async function pinKey(k) {
-  if (k === '⌫') { pinBuf = pinBuf.slice(0, -1); drawPins(); return; }
-  if (pinBuf.length >= 4) return;
-  pinBuf += k; drawPins();
-  if (pinBuf.length < 4) return;
-  const entered = pinBuf;
-  setTimeout(async () => {
-    if (pinMode === 'unlock') {
-      if (await sha(entered) === lsGet(PIN_KEY, '')) { pinDone && pinDone(); }
-      else { $('#lock-note').textContent = '密码不对'; pinBuf = ''; drawPins(); }
-    } else if (!pinFirst) { pinFirst = entered; pinBuf = ''; drawPins(); $('#lock-note').textContent = '再输入一次确认'; }
-    else if (pinFirst === entered) { lsSet(PIN_KEY, await sha(entered)); toast('密码已设置'); pinDone && pinDone(); }
-    else { pinFirst = ''; pinBuf = ''; drawPins(); $('#lock-note').textContent = '两次不一致，请重新设置'; }
-  }, 120);
-}
-function lockNow() { if (!lsGet(PIN_KEY, '')) { toast('先在「设置」里设一个密码'); return; } askPin('unlock', () => showView('app')); }
-let hiddenAt = 0;
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) hiddenAt = Date.now();
-  else {
-    if (lsGet(PIN_KEY, '') && hiddenAt && Date.now() - hiddenAt > 3 * 60 * 1000 && !$('#v-app').classList.contains('hidden')) lockNow();
-    if (book) kickSync();
-  }
-});
 
 // ───────────────────────── data store ─────────────────────────
-let book = null;             // { id, name, role, ownerEmail, ownerName }
-let store = {};              // id -> { data, deleted, rev, modifiedAt, modifiedBy }
-let pending = {};            // id -> { data, deleted, baseRev }
-let rev = 0;
-const storeKey = () => 'staffbonus.data.' + book.id + '.' + (cfg.email || '');
+// emp:<id>        { name, company, bank, account, note, order, active }
+// yr:<id>:<year>  { amount, date: 'YYYY-MM-DD', dateText, dateGuessed, none, note }
+let book = null, store = {}, pending = {}, rev = 0;
+const me = () => cfg.local ? LOCAL_USER : cfg;
+const storeKey = () => 'staffbonus.data.' + book.id + '.' + me().email;
 function persist() { lsSet(storeKey(), { store, pending, rev }); }
 function restore() { const s = lsGet(storeKey(), null); store = (s && s.store) || {}; pending = (s && s.pending) || {}; rev = (s && s.rev) || 0; }
-
 function rec(id) { const p = pending[id]; if (p) return p.deleted ? null : p.data; const s = store[id]; return s && !s.deleted ? s.data : null; }
 function put(id, data, deleted = false) {
   const baseRev = pending[id] ? pending[id].baseRev : (store[id] ? store[id].rev : 0);
-  pending[id] = { data: Object.assign({}, data, { modified: Date.now(), modifiedBy: cfg.email }), deleted, baseRev };
+  pending[id] = { data: Object.assign({}, data, { modified: Date.now(), modifiedBy: me().email }), deleted, baseRev };
   persist(); kickPush();
 }
 function allIds() { return new Set([...Object.keys(store), ...Object.keys(pending)]); }
-function employees(includeInactive = true) {
+function people() {
   const out = [];
-  for (const id of allIds()) if (id.startsWith('emp:')) { const d = rec(id); if (d && (includeInactive || d.active !== false)) out.push(Object.assign({ id: id.slice(4) }, d)); }
-  return out.sort((a, b) => (a.company || '').localeCompare(b.company || '') || (a.name || '').localeCompare(b.name || '', 'zh'));
+  for (const id of allIds()) if (id.startsWith('emp:')) { const d = rec(id); if (d && d.name != null) out.push(Object.assign({ id: id.slice(4) }, d)); }
+  return out.sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || (a.name || '').localeCompare(b.name || '', 'zh'));
 }
-function emp(eid) { const d = rec('emp:' + eid); return d ? Object.assign({ id: eid }, d) : null; }
-function yr(eid, y) { return rec(`yr:${eid}:${y}`); }
-function yearsOf(eid) {
-  const ys = [];
-  for (const id of allIds()) if (id.startsWith(`yr:${eid}:`) && rec(id)) ys.push(Number(id.split(':')[2]));
-  return ys.sort((a, b) => a - b);
-}
+function person(pid) { const d = rec('emp:' + pid); return d ? Object.assign({ id: pid }, d) : null; }
+function bonus(pid, y) { return rec(`yr:${pid}:${y}`); }
 function allYears() {
-  const s = new Set([THIS_YEAR]);
+  const s = new Set();
   for (const id of allIds()) if (id.startsWith('yr:') && rec(id)) s.add(Number(id.split(':')[2]));
   return [...s].sort((a, b) => a - b);
 }
-// salary before the year's raise: explicit value, else last year's "after", else starting salary
-function salaryBefore(eid, y) {
-  const r = yr(eid, y); if (r && r.salaryBefore != null) return r.salaryBefore;
-  return salaryBeforeAuto(eid, y);
+function companies() {
+  const s = new Set(); people().forEach(p => s.add(p.company || ''));
+  if (!s.size) DEFAULT_COMPANIES.forEach(c => s.add(c));
+  return [...s];
 }
-function salaryBeforeAuto(eid, y) {
-  const ys = yearsOf(eid).filter(x => x < y).reverse();
-  for (const x of ys) { const p = yr(eid, x); if (p && p.salaryAfter != null) return p.salaryAfter; if (p && p.salaryBefore != null) return p.salaryBefore; }
-  const e = emp(eid); return e && e.baseSalary != null ? e.baseSalary : null;
+function status(r) {
+  if (!r) return 'empty';
+  if (r.none) return 'none';
+  if (r.date || r.dateText) return 'paid';
+  if (r.amount != null) return 'pending';
+  return 'empty';
 }
-function currentSalary(eid) {
-  const ys = yearsOf(eid).reverse();
-  for (const y of ys) { const r = yr(eid, y); if (r && r.salaryAfter != null) return r.salaryAfter; }
-  return salaryBefore(eid, THIS_YEAR + 100);
+// bonus for year Y is normally paid between Jan of Y and Dec of Y+1
+function dateWarn(r, y) {
+  if (!r || r.none) return '';
+  if (r.dateGuessed) return '原表里的日期没有写年份，这是猜的，请确认';
+  if (r.dateText && !r.date) return '日期看不懂：' + r.dateText;
+  if (r.date) { const dy = Number(r.date.slice(0, 4)); if (dy < y || dy > y + 1) return `${y} 年的奖金，发放日期是 ${dy} 年，可能写错了`; }
+  return '';
 }
-function companies() { const s = new Set(DEFAULT_COMPANIES); employees().forEach(e => e.company && s.add(e.company)); return [...s]; }
+function acctShort(p) {
+  const a = String(p.account || '').replace(/\s/g, '');
+  const tail = a ? '••' + a.slice(-4) : '';
+  return [p.bank, tail].filter(Boolean).join(' ');
+}
 
 // ───────────────────────── sync ─────────────────────────
 let syncOn = false, pushing = false, pollCtl = null, pushTimer = null, backoff = 0;
+const flashIds = new Set();
 function setDot(state, title) { const d = $('#sync-dot'); d.className = 'dot ' + state; d.title = title || ''; }
 function stopSync() { syncOn = false; if (pollCtl) pollCtl.abort(); }
-function kickPush() { clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, 400); }
-function kickSync() { if (pollCtl) pollCtl.abort(); }
-function label(id) {
-  const p = id.split(':');
-  if (p[0] === 'emp') { const e = emp(p[1]); return e ? e.name : '员工'; }
-  const e = emp(p[1]); return `${e ? e.name : '员工'} ${p[2]} 年`;
-}
+function kickPush() { clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, 300); }
+function label(id) { const p = id.split(':'); const e = person(p[1]); return (e ? e.name : '某人') + (p[0] === 'yr' ? ` ${p[2]} 年` : ''); }
 async function pushNow() {
   if (!syncOn || pushing) return;
-  const ids = Object.keys(pending); if (!ids.length) { setDot('ok', '已同步'); return; }
-  pushing = true; setDot('busy', '同步中…');
+  const ids = Object.keys(pending); if (!ids.length) { setDot('ok', cfg.local ? '数据存在这台设备' : '已同步'); return; }
+  pushing = true; setDot('busy', '保存中…');
   try {
     const sent = {}; ids.forEach(id => sent[id] = pending[id]);
     const j = await api(`/api/bonus/${book.id}/records`, { method: 'PUT', body: { records: ids.map(id => ({ id, data: sent[id].data, deleted: sent[id].deleted, baseRev: sent[id].baseRev })) } });
     for (const a of j.accepted) {
       const s = sent[a.id];
-      store[a.id] = { data: s.data, deleted: s.deleted, rev: a.rev, modifiedAt: new Date().toISOString(), modifiedBy: cfg.email };
-      if (pending[a.id] === s) delete pending[a.id];
-      else if (pending[a.id]) pending[a.id].baseRev = a.rev;     // edited again while in flight
+      store[a.id] = { data: s.data, deleted: s.deleted, rev: a.rev, modifiedBy: me().email };
+      if (pending[a.id] === s) delete pending[a.id]; else if (pending[a.id]) pending[a.id].baseRev = a.rev;
     }
     for (const r of j.rejected) {
       if (r.current) store[r.id] = r.current; else delete store[r.id];
       delete pending[r.id];
-      const who = r.current && r.current.modifiedBy && r.current.modifiedBy !== cfg.email ? r.current.modifiedBy : '另一台设备';
-      toast(`「${label(r.id)}」刚被 ${who} 修改，已更新为最新内容，请检查后再改`, 5000);
-      flashIds.add(r.id);
+      const who = r.current && r.current.modifiedBy && r.current.modifiedBy !== me().email ? r.current.modifiedBy : '另一台设备';
+      toast(`「${label(r.id)}」刚被 ${who} 修改，已更新为最新内容，请检查后再改`, 5000); flashIds.add(r.id);
     }
     persist(); backoff = 0;
     if (j.rejected.length) render();
-    setDot(Object.keys(pending).length ? 'busy' : 'ok', '已同步');
+    setDot(Object.keys(pending).length ? 'busy' : 'ok', cfg.local ? '数据存在这台设备' : '已同步');
   } catch (e) {
     if (e.auth) return showLogin('登录已过期，请重新登录');
     setDot('err', '同步失败：' + e.message);
@@ -518,14 +365,20 @@ async function pushNow() {
     if (Object.keys(pending).length) setTimeout(pushNow, Math.min(30000, 2000 * (++backoff)));
   }
 }
-const flashIds = new Set();
+function applyRemote(records) {
+  let changed = false;
+  for (const x of records) {
+    if (pending[x.id]) { pending[x.id].baseRev = x.rev; store[x.id] = x; continue; }
+    store[x.id] = x; changed = true;
+    if (x.modifiedBy && x.modifiedBy !== me().email && rev) flashIds.add(x.id);
+  }
+  return changed;
+}
 async function pollLoop() {
-  if (cfg.demo) {
-    const j = await demoApi(`/api/bonus/${book.id}/sync?since=${rev}`);
-    let changed = false;
-    for (const x of j.records) { if (!pending[x.id]) { store[x.id] = x; changed = true; } }
-    rev = j.rev; persist(); if (changed) render(true);
-    setDot('ok', '试用模式：数据只存在本机'); return;
+  if (cfg.local) {
+    const j = await localApi(`/api/bonus/${book.id}/sync?since=${rev}`);
+    const changed = applyRemote(j.records); rev = j.rev; persist(); if (changed) render();
+    setDot('ok', '数据存在这台设备'); return;
   }
   while (syncOn) {
     pollCtl = new AbortController();
@@ -533,19 +386,11 @@ async function pollLoop() {
       const wait = rev ? 25 : 0;
       const r = await fetch(`${cfg.url}/api/bonus/${book.id}/sync?since=${rev}&wait=${wait}`, { headers: { Authorization: 'Bearer ' + cfg.token }, signal: pollCtl.signal });
       if (r.status === 401) return showLogin('登录已过期，请重新登录');
-      if (r.status === 403) { syncOn = false; toast('你已没有这个账本的权限'); return showLogin('你已没有这个账本的权限'); }
+      if (r.status === 403) return showLogin('你已没有这个账本的权限');
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
-      if (!j.unchanged && j.records) {
-        let changed = false;
-        for (const x of j.records) {
-          if (pending[x.id]) { pending[x.id].baseRev = x.rev; store[x.id] = x; continue; }   // our unsent edit wins; push will rebase on this rev
-          store[x.id] = x; changed = true;
-          if (x.modifiedBy && x.modifiedBy !== cfg.email) flashIds.add(x.id);
-        }
-        rev = j.rev; persist();
-        if (changed) render(true);
-      } else if (j.rev) rev = Math.max(rev, j.rev);
+      if (!j.unchanged && j.records) { const changed = applyRemote(j.records); rev = j.rev; persist(); if (changed) render(); }
+      else if (j.rev) rev = Math.max(rev, j.rev);
       if (!Object.keys(pending).length) setDot('ok', '已同步');
       backoff = 0;
     } catch (e) {
@@ -554,492 +399,214 @@ async function pollLoop() {
     }
   }
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && book && !cfg.local && pollCtl) pollCtl.abort(); });
 
 // ───────────────────────── start ─────────────────────────
 async function start() {
-  if (!cfg || !cfg.token || (!cfg.url && !cfg.demo)) return showLogin();
+  if (!cfg || !(cfg.local || (cfg.url && cfg.token))) return showLogin();
   try {
     const j = await api('/api/bonus/books');
     if (!j.books.length) return showLogin('这个账号还没有被邀请到任何账本');
     const savedId = lsGet('staffbonus.book', null);
     book = j.books.find(b => b.id === savedId) || j.books[0];
-    lsSet('staffbonus.book', book.id);
+    if (!cfg.local) lsSet('staffbonus.book', book.id);
   } catch (e) {
-    if (e.auth || e.status === 403) { cfg = { url: cfg.url }; saveCfg(); return showLogin(e.status === 403 ? '这个账号只能用奖金程序，请重新登录' : '请登录'); }
-    // offline: open from local cache if we have one
+    if (e.auth || e.status === 403) { cfg = { url: cfg.url }; saveCfg(); return showLogin('请重新登录'); }
     const savedId = lsGet('staffbonus.book', null);
     if (!savedId) return showLogin('⚠️ ' + e.message);
     book = { id: savedId, name: '员工奖金', role: 'editor' };
-    toast('离线模式：显示本机缓存');
+    toast('离线：显示本机缓存');
   }
   restore();
-  $('#h-title').textContent = cfg.demo ? '员工奖金 · 试用' : book.ownerName && book.role !== 'owner' ? `员工奖金 · ${book.ownerName}` : '员工奖金';
-  const go = () => { showView('app'); render(); syncOn = true; pollLoop(); pushNow(); };
-  if (lsGet(PIN_KEY, '')) askPin('unlock', go); else go();
+  $('#h-title').textContent = book.ownerName && book.role !== 'owner' ? `员工奖金 · ${book.ownerName}` : '员工奖金';
+  showView('app'); render(); syncOn = true; pollLoop(); pushNow();
 }
 
 // ───────────────────────── UI state ─────────────────────────
-let tab = 'year', curYear = lsGet('staffbonus.year', THIS_YEAR), coFilter = '', q = '', showInactive = false;
+let tab = 'year', curYear = lsGet('staffbonus.y', null);
 let masked = lsGet('staffbonus.masked', false);
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.tab; $$('#tabs button').forEach(x => x.classList.toggle('on', x === b)); render(); window.scrollTo(0, 0); });
-$('#btn-lock').onclick = lockNow;
 $('#btn-mask').onclick = () => { masked = !masked; lsSet('staffbonus.masked', masked); applyMask(); };
 function applyMask() { document.body.classList.toggle('masked', masked); $('#btn-mask').textContent = masked ? '🙈' : '👁'; }
 applyMask();
+function yearList() {
+  const ys = allYears();
+  if (!ys.length) return [THIS_YEAR - 1];
+  return ys;
+}
+function pickYear() {
+  const ys = yearList();
+  if (curYear == null || !(ys.includes(curYear) || curYear === Math.max(...ys) + 1)) curYear = ys[ys.length - 1];
+  return curYear;
+}
 
-function render(fromRemote) {
-  if (!book) return;
-  // don't rebuild the year form under the user's fingers; refresh just untouched rows
-  if (fromRemote && tab === 'year' && document.activeElement && document.activeElement.closest('.er')) { refreshYearRows(); return; }
+function render() {
   const m = $('#main');
   if (tab === 'year') m.innerHTML = viewYear();
-  else if (tab === 'emps') m.innerHTML = viewEmps();
-  else if (tab === 'sum') m.innerHTML = viewSum();
-  else if (tab === 'log') { m.innerHTML = '<div class="card"><div class="sub">加载中…</div></div>'; loadLog(); }
-  else if (tab === 'set') { m.innerHTML = viewSet(); loadMembers(); }
+  else if (tab === 'cmp') m.innerHTML = viewCmp();
+  else m.innerHTML = viewSet();
   bind();
-  if (flashIds.size) { flashIds.forEach(id => { const el = document.querySelector(`[data-rid="${CSS.escape(id)}"]`); if (el) el.classList.add('flash'); }); flashIds.clear(); }
+  if (flashIds.size) { $$('[data-flash]').forEach(el => { if (flashIds.has(el.dataset.flash)) el.classList.add('flash'); }); flashIds.clear(); }
 }
 
 // ───────────────────────── year view ─────────────────────────
-function yearRows() {
-  return employees(true).filter(e => {
-    const has = !!yr(e.id, curYear);
-    if (e.active === false && !has) return false;
-    if (coFilter && e.company !== coFilter) return false;
-    if (q && !((e.name || '') + (e.dept || '') + (e.position || '')).toLowerCase().includes(q.toLowerCase())) return false;
-    return true;
-  });
+function rowsFor(y) {
+  // people shown for a year: those with a record that year, plus active people
+  return people().filter(p => bonus(p.id, y) || p.active !== false);
 }
-function yearStats(y, list) {
-  let bonus = 0, n = 0, filled = 0, before = 0, after = 0, pcts = [];
-  for (const e of list) {
-    n++; const r = yr(e.id, y); const b = salaryBefore(e.id, y);
-    if (r && (r.bonus != null || r.salaryAfter != null)) filled++;
-    if (r && r.bonus != null) bonus += r.bonus;
-    if (r && r.salaryAfter != null && b != null) { before += b; after += r.salaryAfter; if (b > 0) pcts.push((r.salaryAfter - b) / b * 100); }
+function statusHtml(r, y) {
+  const s = status(r), w = dateWarn(r, y);
+  const warn = w ? ` <span class="warn" title="${esc(w)}">⚠</span>` : '';
+  if (s === 'paid') return `<span class="paid">✅ ${esc(r.date || r.dateText)}</span>${warn}`;
+  if (s === 'pending') return `<span class="pending">⏳ 待发</span>`;
+  if (s === 'none') return `<span class="none">不发</span>`;
+  return `<span class="empty">未填</span>`;
+}
+function sumOf(list, y) {
+  const o = { total: 0, paid: 0, paidN: 0, pend: 0, pendN: 0, emptyN: 0, noneN: 0 };
+  for (const p of list) {
+    const r = bonus(p.id, y), s = status(r), a = r && !r.none ? (r.amount || 0) : 0;
+    o.total += a;
+    if (s === 'paid') { o.paid += a; o.paidN++; } else if (s === 'pending') { o.pend += a; o.pendN++; } else if (s === 'none') o.noneN++; else o.emptyN++;
   }
-  return { n, filled, bonus, inc: after - before, avgPct: pcts.length ? pcts.reduce((a, c) => a + c, 0) / pcts.length : null, after };
+  return o;
 }
 function viewYear() {
-  const list = yearRows();
-  const st = yearStats(curYear, employees(true).filter(e => e.active !== false || yr(e.id, curYear)).filter(e => !coFilter || e.company === coFilter));
-  const cos = companies();
+  if (!people().length) return `<div class="card empty-st">
+    <div style="font-size:40px">💰</div><b>还没有人员</b>
+    <div style="margin:6px 0 14px">可以直接导入你现在用的 Excel 表，也可以一个个添加</div>
+    <div class="row" style="justify-content:center">
+      <button class="btn" data-act="import">⬆️ 导入 Excel</button>
+      <button class="btn ghost" data-act="add-person">＋ 添加人员</button>
+      <button class="btn ghost" data-act="sample">看看示例</button>
+    </div></div>`;
+  const y = pickYear(), ys = yearList();
+  const list = rowsFor(y), s = sumOf(list, y);
+  const blocks = companies().map(c => {
+    const ps = list.filter(p => (p.company || '') === c);
+    if (!ps.length) return '';
+    const cs = sumOf(ps, y);
+    return `<div class="co">
+      <div class="co-h"><b>${esc(c || '（没填公司）')}</b><span class="sub">${ps.length} 人</span>
+        <button class="btn ghost sm" data-act="add-person" data-co="${esc(c)}">＋</button>
+        <span class="tot money mv">${baht(cs.total)}</span></div>
+      ${ps.map((p, i) => { const r = bonus(p.id, y); return `<div class="r" data-pid="${p.id}" data-flash="yr:${p.id}:${y}">
+        <div class="no">${i + 1}</div>
+        <div class="nm">${esc(p.name)}</div>
+        <div class="acct mv">${esc(acctShort(p))}</div>
+        <div class="amt money mv">${r && !r.none && r.amount != null ? baht(r.amount) : '<span class="empty">—</span>'}</div>
+        <div class="st">${statusHtml(r, y)}</div></div>`; }).join('') || '<div class="sub" style="padding:12px 14px">没有人员，点 ＋ 添加</div>'}
+    </div>`;
+  }).join('');
   return `
-  <div class="yearbar">
-    <button data-act="yprev">‹</button><div class="y">${curYear}</div><button data-act="ynext">›</button>
-    <div class="grow"></div>
-    <button class="btn sm ghost" data-act="add-emp" style="width:auto;height:auto">＋ 员工</button>
+  <div class="years">
+    ${ys.map(x => `<button class="chip ${x === y ? 'on' : ''}" data-y="${x}">${x} 年</button>`).join('')}
+    <button class="chip ${y === Math.max(...ys) + 1 ? 'on' : ''}" data-y="${Math.max(...ys) + 1}">${y === Math.max(...ys) + 1 ? y + ' 年' : '＋ 新的一年'}</button>
   </div>
   <div class="stats">
-    <div class="stat"><div class="k">年终奖合计</div><div class="v money">${baht(st.bonus)}</div></div>
-    <div class="stat"><div class="k">平均涨幅</div><div class="v">${pct(st.avgPct)}</div></div>
-    <div class="stat"><div class="k">每月工资增加</div><div class="v money">${baht(st.inc)}</div></div>
-    <div class="stat"><div class="k">已填写</div><div class="v">${st.filled} / ${st.n}</div></div>
+    <div class="stat"><div class="k">${y} 年合计</div><div class="v money mv">${baht(s.total)}</div><div class="s">${list.length} 人</div></div>
+    <div class="stat"><div class="k">已发</div><div class="v money mv paid">${baht(s.paid)}</div><div class="s">${s.paidN} 人</div></div>
+    <div class="stat"><div class="k">待发</div><div class="v money mv pending">${baht(s.pend)}</div><div class="s">${s.pendN} 人</div></div>
+    <div class="stat"><div class="k">不发 / 未填</div><div class="v">${s.noneN} / ${s.emptyN}</div><div class="s">人</div></div>
   </div>
-  <div class="filters">
-    <button class="chip ${!coFilter ? 'on' : ''}" data-co="">全部</button>
-    ${cos.map(c => `<button class="chip ${coFilter === c ? 'on' : ''}" data-co="${esc(c)}">${esc(c)}</button>`).join('')}
-    <input class="inp" id="q" placeholder="搜索姓名/部门" value="${esc(q)}">
-  </div>
-  ${list.length ? list.map(rowHtml).join('') : `<div class="card empty">${employees().length ? '没有符合条件的员工' : '还没有员工。点右上角「＋ 员工」开始添加，或在「设置」里从 Excel 导入。'}</div>`}
-  <div class="sub" style="text-align:center;margin-top:10px">调薪前月薪 = 上一年调薪后的月薪（没有就用起始月薪），点数字可以单独改</div>`;
-}
-function rowHtml(e) {
-  const r = yr(e.id, curYear) || {};
-  const before = salaryBefore(e.id, curYear);
-  const p = r.salaryAfter != null && before ? ((r.salaryAfter - before) / before * 100) : (r.raisePct != null ? r.raisePct : null);
-  const filled = r.bonus != null || r.salaryAfter != null;
-  const rid = `yr:${e.id}:${curYear}`;
-  return `<div class="er ${filled ? 'filled' : ''}" data-eid="${e.id}" data-rid="${rid}">
-    <div class="er-h"><span class="n" data-act="open-emp" style="cursor:pointer">${esc(e.name)}</span>
-      <span class="sub">${esc([e.company, e.position || e.dept].filter(Boolean).join(' · '))}${e.active === false ? ' · <span class="tag off">已离职</span>' : ''}</span></div>
-    <div class="er-g">
-      <div class="before"><span>调薪前月薪</span><span class="money" data-act="edit-before" style="cursor:pointer;color:var(--pri2)">${baht(before)}${r.salaryBefore != null ? ' ✎' : ''}</span></div>
-      <div class="field"><label>涨幅</label><div class="pctwrap"><input class="inp num mv" data-f="pct" inputmode="decimal" value="${p == null ? '' : Math.round(p * 100) / 100}" placeholder="0"><span>%</span></div></div>
-      <div class="field"><label>调薪后月薪</label><input class="inp num mv" data-f="after" inputmode="numeric" value="${r.salaryAfter == null ? '' : fmt(r.salaryAfter)}" placeholder="${before != null ? fmt(before) : ''}"></div>
-      <div class="field"><label>年终奖</label><input class="inp num mv" data-f="bonus" inputmode="numeric" value="${r.bonus == null ? '' : fmt(r.bonus)}" placeholder="0"></div>
-      <div class="field note"><label>备注</label><input class="inp" data-f="note" value="${esc(r.note || '')}" placeholder=""></div>
-    </div></div>`;
-}
-function refreshYearRows() {
-  const active = document.activeElement && document.activeElement.closest('.er');
-  $$('.er').forEach(el => {
-    if (el === active) return;
-    const e = emp(el.dataset.eid); if (!e) return;
-    const tmp = document.createElement('div'); tmp.innerHTML = rowHtml(e);
-    const n = tmp.firstElementChild; el.replaceWith(n);
-    if (flashIds.has(n.dataset.rid)) { n.classList.add('flash'); flashIds.delete(n.dataset.rid); }
-  });
-  bindYearRows();
-}
-function saveYearField(el) {
-  const row = el.closest('.er'); const eid = row.dataset.eid; const id = `yr:${eid}:${curYear}`;
-  const cur = Object.assign({ empId: eid, year: curYear }, yr(eid, curYear) || {});
-  const before = salaryBefore(eid, curYear);
-  const f = el.dataset.f; const v = el.value.trim();
-  if (f === 'pct') {
-    const p = num(v);
-    if (p == null) { delete cur.raisePct; delete cur.salaryAfter; }
-    else { cur.raisePct = p; if (before != null) cur.salaryAfter = Math.round(before * (1 + p / 100)); }
-  } else if (f === 'after') {
-    const a = num(v);
-    if (a == null) { delete cur.salaryAfter; delete cur.raisePct; }
-    else { cur.salaryAfter = a; if (before) cur.raisePct = Math.round((a - before) / before * 10000) / 100; }
-  } else if (f === 'bonus') { const b = num(v); if (b == null) delete cur.bonus; else cur.bonus = b; }
-  else if (f === 'note') { if (v) cur.note = v; else delete cur.note; }
-  const old = yr(eid, curYear) || {};
-  const strip = o => JSON.stringify(Object.assign({}, o, { modified: 0, modifiedBy: 0 }));
-  if (strip(old) === strip(Object.assign({}, cur))) return;
-  // if nothing meaningful is left, store an empty record rather than deleting (keeps history simple)
-  put(id, cur);
-  // refresh this row's derived values and the totals
-  const tmp = document.createElement('div'); tmp.innerHTML = rowHtml(emp(eid));
-  const nrow = tmp.firstElementChild;
-  // keep the focused field (if focus moved within this row)
-  const focusF = document.activeElement && document.activeElement.closest('.er') === row ? document.activeElement.dataset.f : null;
-  row.replaceWith(nrow); bindYearRows();
-  if (focusF) { const fi = nrow.querySelector(`[data-f="${focusF}"]`); if (fi) fi.focus(); }
-  const st = yearStats(curYear, employees(true).filter(e => e.active !== false || yr(e.id, curYear)).filter(e => !coFilter || e.company === coFilter));
-  const vs = $$('.stat .v'); if (vs.length === 4) { vs[0].textContent = baht(st.bonus); vs[1].textContent = pct(st.avgPct); vs[2].textContent = baht(st.inc); vs[3].textContent = `${st.filled} / ${st.n}`; }
-}
-function bindYearRows() {
-  $$('.er input[data-f]').forEach(inp => {
-    if (inp._b) return; inp._b = 1;
-    inp.addEventListener('change', () => saveYearField(inp));
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
-    inp.addEventListener('focus', () => { if (inp.dataset.f !== 'note' && inp.dataset.f !== 'pct') inp.value = inp.value.replace(/,/g, ''); setTimeout(() => inp.select(), 0); });
-    inp.addEventListener('blur', () => { if ((inp.dataset.f === 'after' || inp.dataset.f === 'bonus') && num(inp.value) != null) inp.value = fmt(num(inp.value)); });
-  });
-  $$('.er [data-act="open-emp"]').forEach(el => el.onclick = () => openEmp(el.closest('.er').dataset.eid));
-  $$('.er [data-act="edit-before"]').forEach(el => el.onclick = () => editBefore(el.closest('.er').dataset.eid));
-}
-function editBefore(eid) {
-  const e = emp(eid); const r = yr(eid, curYear) || {};
-  sheet(`<button class="x" data-close>✕</button><h2>${esc(e.name)} · ${curYear} 调薪前月薪</h2>
-    <div class="field"><label>调薪前月薪（留空 = 自动用上一年调薪后的月薪）</label><input class="inp num" id="sb-v" inputmode="numeric" value="${r.salaryBefore == null ? '' : r.salaryBefore}"></div>
-    <button class="btn" style="width:100%" id="sb-ok">保存</button>`, root => {
-    $('#sb-ok', root).onclick = () => {
-      const v = num($('#sb-v', root).value);
-      const cur = Object.assign({ empId: eid, year: curYear }, r);
-      if (v == null) delete cur.salaryBefore; else cur.salaryBefore = v;
-      // keep the raise % consistent with the new before-salary
-      const b = v != null ? v : salaryBeforeAuto(eid, curYear);
-      if (cur.salaryAfter != null && b) cur.raisePct = Math.round((cur.salaryAfter - b) / b * 10000) / 100;
-      put(`yr:${eid}:${curYear}`, cur);
-      closeSheet(); render();
-    };
-  });
+  ${blocks}
+  <div class="sub" style="text-align:center;margin-top:4px">点一行可以填金额、发放日期；点 ＋ 添加人员</div>`;
 }
 
-// ───────────────────────── employees ─────────────────────────
-function viewEmps() {
-  const all = employees(true);
-  const list = all.filter(e => (showInactive || e.active !== false) && (!coFilter || e.company === coFilter) && (!q || ((e.name || '') + (e.dept || '') + (e.position || '')).toLowerCase().includes(q.toLowerCase())));
-  const cos = companies();
-  const nOff = all.filter(e => e.active === false).length;
-  return `
-  <div class="row" style="margin-bottom:10px"><h2 style="margin:0;font-size:18px" class="grow">员工（${all.filter(e => e.active !== false).length}）</h2>
-    <button class="btn sm" data-act="add-emp">＋ 新增员工</button></div>
-  <div class="filters">
-    <button class="chip ${!coFilter ? 'on' : ''}" data-co="">全部</button>
-    ${cos.map(c => `<button class="chip ${coFilter === c ? 'on' : ''}" data-co="${esc(c)}">${esc(c)}</button>`).join('')}
-    <input class="inp" id="q" placeholder="搜索" value="${esc(q)}">
-  </div>
-  <div class="card" style="padding:4px 14px">
-  ${list.length ? list.map(e => {
-    const last = yearsOf(e.id).reverse().map(y => [y, yr(e.id, y)]).find(([, r]) => r && r.bonus != null);
-    return `<div class="li" data-eid="${e.id}" style="cursor:pointer">
-      <div class="av">${esc((e.name || '?').slice(0, 1))}</div>
-      <div class="grow"><div><b>${esc(e.name)}</b> ${e.active === false ? '<span class="tag off">已离职</span>' : ''}</div>
-        <div class="sub">${esc([e.company, e.dept, e.position].filter(Boolean).join(' · '))}</div></div>
-      <div style="text-align:right"><div class="money">${baht(currentSalary(e.id))}</div>
-        <div class="sub money">${last ? `${last[0]} 奖金 ${baht(last[1].bonus)}` : ''}</div></div>
-      <div style="color:var(--sub);font-size:22px;line-height:1;padding-left:2px">›</div></div>`;
-  }).join('') : '<div class="empty">没有员工</div>'}
-  ${list.length ? '<div class="sub" style="text-align:center;padding:8px 0 4px;border-top:1px solid var(--line)">点员工可以查看历年记录、修改资料或删除</div>' : ''}
-  </div>
-  ${nOff ? `<div style="text-align:center"><button class="btn ghost sm" data-act="toggle-off">${showInactive ? '隐藏' : '显示'}已离职（${nOff}）</button></div>` : ''}`;
-}
-function empForm(e) {
-  e = e || { active: true };
-  const cos = companies();
-  return `
-  <div class="field"><label>姓名 *</label><input class="inp" id="f-name" value="${esc(e.name || '')}"></div>
-  <div class="grid2">
-    <div class="field"><label>公司</label><input class="inp" id="f-company" list="co-list" value="${esc(e.company || '')}"><datalist id="co-list">${cos.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
-    <div class="field"><label>部门</label><input class="inp" id="f-dept" value="${esc(e.dept || '')}"></div>
-    <div class="field"><label>职位</label><input class="inp" id="f-position" value="${esc(e.position || '')}"></div>
-    <div class="field"><label>入职日期</label><input class="inp" id="f-hireDate" type="date" value="${esc(e.hireDate || '')}"></div>
-  </div>
-  <div class="field"><label>起始月薪（第一次记录调薪之前的月薪）</label><input class="inp num" id="f-baseSalary" inputmode="numeric" value="${e.baseSalary == null ? '' : e.baseSalary}"></div>
-  <div class="field"><label>备注</label><textarea class="inp" id="f-note" rows="2">${esc(e.note || '')}</textarea></div>
-  <label class="row" style="margin-bottom:12px"><input type="checkbox" id="f-active" ${e.active !== false ? 'checked' : ''}> 在职</label>`;
-}
-function readEmpForm(root, base) {
-  const d = Object.assign({}, base || {});
-  ['name', 'company', 'dept', 'position', 'hireDate', 'note'].forEach(k => { const v = $('#f-' + k, root).value.trim(); if (v) d[k] = v; else delete d[k]; });
-  const s = num($('#f-baseSalary', root).value); if (s == null) delete d.baseSalary; else d.baseSalary = s;
-  d.active = $('#f-active', root).checked;
-  delete d.id;
-  return d;
-}
-function addEmp() {
-  sheet(`<button class="x" data-close>✕</button><h2>新增员工</h2>${empForm({ company: coFilter || '' , active: true })}
-    <button class="btn" style="width:100%" id="e-save">保存</button>`, root => {
-    setTimeout(() => $('#f-name', root).focus(), 50);
-    $('#e-save', root).onclick = () => {
-      const d = readEmpForm(root); if (!d.name) { toast('请填写姓名'); return; }
-      put('emp:' + uid(), d); closeSheet(); render(); toast('已添加 ' + d.name);
-    };
-  });
-}
-function openEmp(eid) {
-  const e = emp(eid); if (!e) return;
-  const ys = yearsOf(eid);
-  const hist = ys.slice().reverse().map(y => {
-    const r = yr(eid, y) || {}; const b = salaryBefore(eid, y);
-    const p = r.salaryAfter != null && b ? (r.salaryAfter - b) / b * 100 : null;
-    return `<tr><td>${y}</td><td class="money">${baht(b)}</td><td class="${p > 0 ? 'up' : p < 0 ? 'down' : ''}">${pct(p)}</td><td class="money">${baht(r.salaryAfter)}</td><td class="money">${baht(r.bonus)}</td></tr>`;
-  }).join('');
-  const totalBonus = ys.reduce((a, y) => a + ((yr(eid, y) || {}).bonus || 0), 0);
-  sheet(`<button class="x" data-close>✕</button><button class="btn danger sm" id="e-del-top" style="float:right;margin-right:8px">🗑 删除</button><h2>${esc(e.name)}</h2>
-    <div class="card" style="padding:10px 12px">
-      <div class="row"><div class="grow"><div class="sub">当前月薪</div><div style="font-size:20px;font-weight:700" class="money">${baht(currentSalary(eid))}</div></div>
-      <div style="text-align:right"><div class="sub">历年奖金合计</div><div style="font-size:20px;font-weight:700" class="money">${baht(totalBonus)}</div></div></div>
-      ${ys.length ? `<div class="tscroll" style="margin-top:8px"><table class="t"><tr><th>年份</th><th>调薪前</th><th>涨幅</th><th>调薪后</th><th>年终奖</th></tr>${hist}</table></div>` : '<div class="sub" style="margin-top:8px">还没有年度记录</div>'}
-    </div>
-    <h3 style="font-size:15px;margin:14px 0 8px">基本资料</h3>
-    ${empForm(e)}
-    <div class="row"><button class="btn grow" id="e-save">保存修改</button><button class="btn danger" id="e-del">🗑 删除员工</button></div>
-    <h3 style="font-size:15px;margin:16px 0 4px">修改记录</h3><div id="e-log" class="sub">加载中…</div>`, root => {
-    $('#e-save', root).onclick = () => {
-      const d = readEmpForm(root, rec('emp:' + eid)); if (!d.name) { toast('请填写姓名'); return; }
-      put('emp:' + eid, d); closeSheet(); render(); toast('已保存');
-    };
-    $('#e-del-top', root).onclick = () => $('#e-del', root).click();
-    $('#e-del', root).onclick = () => {
-      if (!confirm(`确定删除「${e.name}」和这个人所有年份的记录吗？\n（如果只是离职，取消勾选「在职」就行，历史会保留）`)) return;
-      yearsOf(eid).forEach(y => put(`yr:${eid}:${y}`, yr(eid, y) || {}, true));
-      put('emp:' + eid, rec('emp:' + eid), true); closeSheet(); render(); toast('已删除');
-    };
-    api(`/api/bonus/${book.id}/log?limit=50&rec=${encodeURIComponent('emp:' + eid)}`).then(a =>
-      api(`/api/bonus/${book.id}/log?limit=50&rec=${encodeURIComponent('yr:' + eid + ':')}`).then(b => {
-        const all = a.log.concat(b.log).sort((x, y) => y.id - x.id).slice(0, 50);
-        const box = $('#e-log', root); if (box) box.innerHTML = all.length ? all.map(logHtml).join('') : '暂无';
-      })).catch(() => { const box = $('#e-log', root); if (box) box.textContent = '离线，无法加载'; });
-  });
-}
-
-// ───────────────────────── summary ─────────────────────────
-function viewSum() {
-  const ys = allYears().filter(y => employees(true).some(e => yr(e.id, y))).reverse();
-  if (!ys.length) return '<div class="card empty">填写了年度数据后，这里会显示历年汇总</div>';
-  const rows = ys.map(y => { const list = employees(true).filter(e => yr(e.id, y)); return [y, yearStats(y, list)]; });
-  const maxB = Math.max(1, ...rows.map(([, s]) => s.bonus));
-  const cos = companies();
-  const y = ys.includes(curYear) ? curYear : ys[0];
-  const byCo = cos.map(c => [c, yearStats(y, employees(true).filter(e => e.company === c && yr(e.id, y)))]).filter(([, s]) => s.n);
-  return `
-  <div class="card"><h2 style="margin:0 0 8px;font-size:17px">历年汇总</h2>
-    <div class="tscroll"><table class="t">
-      <tr><th>年份</th><th>人数</th><th>年终奖合计</th><th></th><th>平均涨幅</th><th>月薪增加</th><th>调薪后月薪总额</th></tr>
-      ${rows.map(([y, s]) => `<tr><td><b>${y}</b></td><td>${s.n}</td><td class="money">${baht(s.bonus)}</td>
-        <td style="width:90px"><div class="bar mv" style="width:${Math.round(s.bonus / maxB * 80)}px"></div></td>
-        <td>${pct(s.avgPct)}</td><td class="money">${baht(s.inc)}</td><td class="money">${baht(s.after)}</td></tr>`).join('')}
-    </table></div></div>
-  <div class="card"><div class="row" style="margin-bottom:6px"><h2 style="margin:0;font-size:17px" class="grow">${y} 年 · 按公司</h2>
-    <select class="inp" id="sum-y" style="width:auto">${ys.map(x => `<option ${x === y ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-    <div class="tscroll"><table class="t"><tr><th>公司</th><th>人数</th><th>年终奖合计</th><th>平均涨幅</th><th>月薪增加</th></tr>
-    ${byCo.map(([c, s]) => `<tr><td>${esc(c)}</td><td>${s.n}</td><td class="money">${baht(s.bonus)}</td><td>${pct(s.avgPct)}</td><td class="money">${baht(s.inc)}</td></tr>`).join('') || '<tr><td colspan="5" class="sub">—</td></tr>'}
-    </table></div></div>
-  <div class="card"><h2 style="margin:0 0 6px;font-size:17px">${y} 年奖金排行</h2>
-    ${employees(true).map(e => [e, yr(e.id, y)]).filter(([, r]) => r && r.bonus != null).sort((a, b) => b[1].bonus - a[1].bonus)
-      .map(([e, r], i) => `<div class="li"><div class="av">${i + 1}</div><div class="grow"><b>${esc(e.name)}</b><div class="sub">${esc(e.company || '')}</div></div><div class="money">${baht(r.bonus)}</div></div>`).join('') || '<div class="sub">—</div>'}
-  </div>`;
-}
-
-// ───────────────────────── log ─────────────────────────
-function showVal(k, v) {
-  if (v == null || v === '') return '空';
-  if (MONEY_FIELDS.has(k)) return baht(v);
-  if (k === 'raisePct') return v + '%';
-  if (k === 'active') return v ? '是' : '否';
-  return String(v);
-}
-const deletedNames = {};   // emp id -> name, learned from delete snapshots in the log
-function logHtml(l) {
-  const when = new Date(l.at).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-  const who = esc(l.name || l.email);
-  let what, ch = '';
-  if (l.recId === 'member') {
-    what = l.action === 'invite' ? `邀请了 ${esc((l.changes.email || [])[1])}` : `移除了 ${esc((l.changes.email || [])[0])}`;
-  } else {
-    const p = l.recId.split(':'); const e = emp(p[1]);
-    const snap = l.changes && l.changes._snapshot;
-    if (p[0] === 'emp' && snap && snap.name) deletedNames[p[1]] = snap.name;
-    const nm = e ? e.name : (snap && snap.name) || deletedNames[p[1]] || '（已删除的员工）';
-    const tgt = p[0] === 'emp' ? `员工「${esc(nm)}」` : `「${esc(nm)}」${p[2]} 年`;
-    what = { create: '新增了 ', update: '修改了 ', delete: '删除了 ' }[l.action] + tgt;
-    if (l.action !== 'delete') ch = Object.entries(l.changes || {}).filter(([k]) => !['empId', 'year'].includes(k))
-      .map(([k, [a, b]]) => `${FIELD_NAMES[k] || k}：${l.action === 'create' ? '' : `<span class="mv">${esc(showVal(k, a))}</span> → `}<b class="mv">${esc(showVal(k, b))}</b>`).join('；');
-  }
-  return `<div class="lg"><div><b>${who}</b> ${what}</div>${ch ? `<div class="ch">${ch}</div>` : ''}<div class="when">${when}</div></div>`;
-}
-let logBefore = null;
-async function loadLog(more) {
-  try {
-    const j = await api(`/api/bonus/${book.id}/log?limit=100${more && logBefore ? '&before=' + logBefore : ''}`);
-    if (tab !== 'log') return;
-    const html = j.log.map(logHtml).join('');
-    logBefore = j.log.length ? j.log[j.log.length - 1].id : logBefore;
-    if (!more) $('#main').innerHTML = `<div class="card"><h2 style="margin:0 0 4px;font-size:17px">修改记录</h2><div class="sub">谁在什么时候改了什么</div><div id="log-list">${html || '<div class="empty">暂无记录</div>'}</div>
-      ${j.log.length === 100 ? '<div style="text-align:center;margin-top:10px"><button class="btn ghost sm" id="log-more">加载更多</button></div>' : ''}</div>`;
-    else { $('#log-list').insertAdjacentHTML('beforeend', html); if (j.log.length < 100) $('#log-more') && $('#log-more').remove(); }
-    const mb = $('#log-more'); if (mb) mb.onclick = () => loadLog(true);
-  } catch (e) { if (tab === 'log') $('#main').innerHTML = `<div class="card empty">无法加载：${esc(e.message)}</div>`; }
+// ───────────────────────── compare view ─────────────────────────
+function viewCmp() {
+  const ys = allYears();
+  if (!ys.length) return '<div class="card empty-st">填了奖金以后，这里会把每个人历年的奖金并排列出来</div>';
+  const all = people();
+  return companies().map(c => {
+    const ps = all.filter(p => (p.company || '') === c && (p.active !== false || ys.some(y => bonus(p.id, y))));
+    if (!ps.length) return '';
+    const tot = ys.map(y => sumOf(ps, y).total);
+    return `<div class="card" style="padding:0;overflow:hidden">
+      <div class="co-h"><b>${esc(c)}</b><span class="sub">${ps.length} 人</span></div>
+      <div class="tscroll"><table class="t">
+        <tr><th>#</th><th>姓名</th>${ys.map(y => `<th>${y} 年</th>`).join('')}</tr>
+        ${ps.map((p, i) => `<tr><td class="sub">${i + 1}</td><td>${esc(p.name)}</td>${ys.map(y => {
+          const r = bonus(p.id, y), s = status(r), w = dateWarn(r, y);
+          const v = s === 'none' ? '<span class="none">x</span>' : r && r.amount != null ? `<span class="money mv">${fmt(r.amount)}</span>` : '<span class="empty">—</span>';
+          const d = s === 'paid' ? `<div class="d">${esc(r.date || r.dateText)}${w ? ' <span class="warn">⚠</span>' : ''}</div>` : s === 'pending' ? '<div class="d pending">待发</div>' : '';
+          return `<td class="c" data-pid="${p.id}" data-y="${y}">${v}${d}</td>`; }).join('')}</tr>`).join('')}
+        <tr class="tot"><td></td><td>合计</td>${tot.map(t => `<td class="money mv">${fmt(t)}</td>`).join('')}</tr>
+      </table></div></div>`;
+  }).join('') + '<div class="sub" style="text-align:center">点金额可以修改</div>';
 }
 
 // ───────────────────────── settings ─────────────────────────
 function viewSet() {
-  const hasPin = !!lsGet(PIN_KEY, '');
+  const acct = cfg.local
+    ? `<div class="card"><h3 style="margin:0 0 4px;font-size:16px">数据保存在这台设备</h3>
+        <div class="sub">换手机、换浏览器或清除浏览器数据就看不到了，记得定期「导出 Excel」备份。<br>想和同事共享、多台设备同步，需要用 Google 登录。</div>
+        <div class="row" style="margin-top:10px"><button class="btn ghost sm" data-act="to-login">用 Google 登录…</button></div></div>`
+    : `<div class="card"><div class="row">
+        <div class="grow"><b>${esc(cfg.name || '')}</b><div class="sub">${esc(cfg.email || '')}</div></div>
+        <button class="btn ghost sm" data-act="logout">退出</button></div>
+        <div class="sub" style="margin-top:8px">服务器：${esc(cfg.url)}</div></div>
+      <div class="card"><h3 style="margin:0 0 4px;font-size:16px">共享成员</h3>
+        <div id="members" class="sub">加载中…</div>
+        ${book.role === 'owner' ? `<div class="row" style="margin-top:10px"><input class="inp grow" id="inv-email" type="email" placeholder="对方的 Google 邮箱" autocapitalize="off" style="width:auto"><button class="btn" id="inv-btn">邀请</button></div>` : ''}</div>`;
   return `
-  <div class="card"><div class="row">
-    <div class="av">${cfg.picture ? `<img src="${esc(cfg.picture)}" referrerpolicy="no-referrer" alt="">` : esc((cfg.name || '?').slice(0, 1))}</div>
-    <div class="grow"><b>${esc(cfg.name || '')}</b><div class="sub">${esc(cfg.email || '')}</div></div>
-    <button class="btn ghost sm" data-act="logout">${cfg.demo ? '退出试用' : '退出'}</button></div>
-    ${cfg.demo ? `<div class="sub" style="margin-top:10px;padding:10px;background:#fff7e6;border-radius:10px;color:#8a5a00">现在是<b>试用模式</b>：示例数据只存在这台设备上，不会同步给别人。正式使用要用 Google 登录。
-      <div style="margin-top:8px"><button class="btn ghost sm" data-act="demo-reset">恢复示例数据</button></div></div>` : ''}</div>
-
-  <div class="card"><h2 style="margin:0 0 4px;font-size:17px">共享成员</h2>
-    <div class="sub" style="margin-bottom:8px">${book.role === 'owner' ? '被邀请的人可以一起查看、填写和修改这个账本' : `这是 ${esc(book.ownerName || book.ownerEmail || '')} 的账本`}</div>
-    <div id="members"><div class="sub">加载中…</div></div>
-    ${book.role === 'owner' ? `
-    <div class="row" style="margin-top:10px"><input class="inp grow" id="inv-email" type="email" placeholder="对方的 Google 邮箱" autocapitalize="off" style="width:auto">
-      <button class="btn" id="inv-btn">邀请</button></div>
-    <button class="btn ghost sm" id="inv-link" style="margin-top:8px">📋 复制邀请链接（发给对方打开）</button>` : ''}
-  </div>
-
-  <div class="card"><h2 style="margin:0 0 8px;font-size:17px">数据</h2>
+  <div class="card"><h3 style="margin:0 0 8px;font-size:16px">Excel</h3>
     <div class="row">
-      <button class="btn ghost" data-act="export-xlsx">⬇️ 导出 Excel</button>
-      <button class="btn ghost" data-act="import-xlsx">⬆️ 从 Excel 导入员工</button>
+      <button class="btn ghost" data-act="import">⬆️ 导入 Excel</button>
+      <button class="btn ghost" data-act="export">⬇️ 导出 Excel</button>
     </div>
-    <div class="sub" style="margin-top:8px">导入格式：第一行是表头，列名用 姓名 / 公司 / 部门 / 职位 / 入职日期 / 月薪（只有「姓名」必填）。同名员工会更新，不会重复。</div>
-    <input type="file" id="imp-file" accept=".xlsx,.xls,.csv" class="hidden">
+    <div class="sub" style="margin-top:8px">可以直接导入你现在的表：公司一块一块，每块第一行写公司名和「2024年额外奖金」「发放日期」这样的表头，下面每人一行（序号、姓名、银行账号、金额、日期），不发的写 x。导出的格式也一样。同一公司里同名的人会更新，不会重复。</div>
   </div>
-
-  <div class="card"><h2 style="margin:0 0 8px;font-size:17px">安全</h2>
-    <div class="row"><div class="grow">打开时要求输入密码<div class="sub">离开 3 分钟后自动锁定（只在本机有效）</div></div>
-      ${hasPin ? '<button class="btn ghost sm" data-act="pin-clear">关闭密码</button>' : '<button class="btn sm" data-act="pin-set">设置密码</button>'}</div>
-  </div>
-  <div class="sub" style="text-align:center">${cfg.demo ? '试用模式：数据只存在这台设备的浏览器里' : `服务器：${esc(cfg.url)}<br>数据保存在你自己的服务器上，GitHub 上只有程序本身`}</div>`;
+  ${acct}
+  <div class="card"><h3 style="margin:0 0 8px;font-size:16px">其他</h3>
+    <div class="row">
+      <button class="btn ghost sm" data-act="add-person">＋ 添加人员</button>
+      ${people().length ? '' : '<button class="btn ghost sm" data-act="sample">载入示例数据</button>'}
+      ${cfg.local && people().length ? '<button class="btn danger sm" data-act="wipe">清空这台设备上的数据</button>' : ''}
+    </div>
+    <div class="sub" style="margin-top:8px">右上角 👁 可以把金额和银行账号都遮住，给别人看屏幕时用。</div>
+  </div>`;
 }
 async function loadMembers() {
   try {
     const j = await api(`/api/bonus/${book.id}/members`);
     const box = $('#members'); if (!box) return;
-    box.innerHTML = j.members.map(m => `<div class="li">
-      <div class="av">${m.picture ? `<img src="${esc(m.picture)}" referrerpolicy="no-referrer" alt="">` : esc((m.name || m.email).slice(0, 1).toUpperCase())}</div>
-      <div class="grow"><b>${esc(m.name || '（还没登录过）')}</b> ${m.role === 'owner' ? '<span class="tag">主人</span>' : ''}<div class="sub">${esc(m.email)}</div></div>
+    box.innerHTML = j.members.map(m => `<div class="row" style="padding:6px 0"><div class="grow"><b style="color:var(--ink)">${esc(m.name || '（还没登录过）')}</b>${m.role === 'owner' ? '（主人）' : ''}<div>${esc(m.email)}</div></div>
       ${j.role === 'owner' && m.role !== 'owner' ? `<button class="btn danger sm" data-rm="${esc(m.email)}">移除</button>` : ''}</div>`).join('');
     $$('[data-rm]', box).forEach(b => b.onclick = async () => {
-      if (!confirm(`移除 ${b.dataset.rm}？对方将立即无法查看这个账本。`)) return;
+      if (!confirm(`移除 ${b.dataset.rm}？`)) return;
       try { await api(`/api/bonus/${book.id}/members/${encodeURIComponent(b.dataset.rm)}`, { method: 'DELETE' }); toast('已移除'); loadMembers(); } catch (e) { toast(e.message); }
     });
-  } catch (e) { const box = $('#members'); if (box) box.innerHTML = `<div class="sub">无法加载：${esc(e.message)}</div>`; }
-}
-function inviteLink() { return location.origin + location.pathname + '?s=' + encodeURIComponent(cfg.url); }
-
-// Excel via SheetJS (loaded only when needed)
-function loadXLSX() {
-  return new Promise((res, rej) => {
-    if (window.XLSX) return res(window.XLSX);
-    const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
-    s.onload = () => res(window.XLSX); s.onerror = () => rej(new Error('Excel 组件加载失败，请检查网络')); document.head.appendChild(s);
-  });
-}
-async function exportXlsx() {
-  try {
-    const X = await loadXLSX(); const wb = X.utils.book_new();
-    const emps = employees(true);
-    const s1 = [['姓名', '公司', '部门', '职位', '入职日期', '在职', '当前月薪', '起始月薪', '备注']].concat(
-      emps.map(e => [e.name, e.company || '', e.dept || '', e.position || '', e.hireDate || '', e.active === false ? '否' : '是', currentSalary(e.id), e.baseSalary == null ? '' : e.baseSalary, e.note || '']));
-    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(s1), '员工');
-    const ys = allYears().filter(y => emps.some(e => yr(e.id, y)));
-    for (const y of ys.slice().reverse()) {
-      const rows = [['姓名', '公司', '部门', '调薪前月薪', '涨幅%', '调薪后月薪', '月薪增加', '年终奖', '备注']];
-      let tb = 0, ti = 0;
-      emps.filter(e => yr(e.id, y)).forEach(e => {
-        const r = yr(e.id, y); const b = salaryBefore(e.id, y);
-        const p = r.salaryAfter != null && b ? Math.round((r.salaryAfter - b) / b * 10000) / 100 : '';
-        const inc = r.salaryAfter != null && b != null ? r.salaryAfter - b : '';
-        tb += r.bonus || 0; ti += inc || 0;
-        rows.push([e.name, e.company || '', e.dept || '', b == null ? '' : b, p, r.salaryAfter == null ? '' : r.salaryAfter, inc, r.bonus == null ? '' : r.bonus, r.note || '']);
-      });
-      rows.push(['合计', '', '', '', '', '', ti, tb, '']);
-      X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(rows), String(y));
-    }
-    X.writeFile(wb, `员工奖金_${new Date().toISOString().slice(0, 10)}.xlsx`);
-  } catch (e) { toast(e.message); }
-}
-async function importXlsx(file) {
-  try {
-    const X = await loadXLSX();
-    const wb = X.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
-    const rows = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
-    const pick = (r, keys) => { for (const k of Object.keys(r)) { const kk = k.trim().toLowerCase(); if (keys.some(x => kk === x || kk.includes(x))) return r[k]; } return ''; };
-    const byName = new Map(employees(true).map(e => [e.name.trim(), e]));
-    let add = 0, upd = 0;
-    for (const r of rows) {
-      const name = String(pick(r, ['姓名', 'name', 'ชื่อ'])).trim(); if (!name) continue;
-      const d = {};
-      const co = String(pick(r, ['公司', 'company'])).trim(); if (co) d.company = co;
-      const de = String(pick(r, ['部门', 'dept', 'department'])).trim(); if (de) d.dept = de;
-      const po = String(pick(r, ['职位', 'position', 'title'])).trim(); if (po) d.position = po;
-      let hd = pick(r, ['入职', 'hire']); if (hd instanceof Date) hd = hd.toISOString().slice(0, 10); hd = String(hd).trim(); if (hd) d.hireDate = hd;
-      const sal = num(pick(r, ['月薪', '工资', 'salary'])); if (sal != null) d.baseSalary = sal;
-      const ex = byName.get(name);
-      if (ex) { const base = rec('emp:' + ex.id); put('emp:' + ex.id, Object.assign({}, base, d)); upd++; }
-      else { put('emp:' + uid(), Object.assign({ name, active: true }, d)); add++; }
-    }
-    toast(`导入完成：新增 ${add} 人，更新 ${upd} 人`, 4000); render();
-  } catch (e) { toast('导入失败：' + e.message, 4000); }
+  } catch (e) { const box = $('#members'); if (box) box.textContent = '无法加载：' + e.message; }
 }
 
 // ───────────────────────── bindings ─────────────────────────
 function bind() {
   const m = $('#main');
-  $$('[data-act="yprev"]', m).forEach(b => b.onclick = () => { curYear--; lsSet('staffbonus.year', curYear); render(); });
-  $$('[data-act="ynext"]', m).forEach(b => b.onclick = () => { curYear++; lsSet('staffbonus.year', curYear); render(); });
-  $$('[data-act="add-emp"]', m).forEach(b => b.onclick = addEmp);
-  $$('[data-co]', m).forEach(b => b.onclick = () => { coFilter = b.dataset.co; render(); });
-  const qi = $('#q', m); if (qi) qi.oninput = () => { q = qi.value; const pos = qi.selectionStart; render(); const n = $('#q'); n.focus(); n.setSelectionRange(pos, pos); };
-  $$('.li[data-eid]', m).forEach(el => el.onclick = () => openEmp(el.dataset.eid));
-  const to = $('[data-act="toggle-off"]', m); if (to) to.onclick = () => { showInactive = !showInactive; render(); };
-  const sy = $('#sum-y', m); if (sy) sy.onchange = () => { curYear = Number(sy.value); lsSet('staffbonus.year', curYear); render(); };
-  const lo = $('[data-act="logout"]', m); if (lo) lo.onclick = () => { if (confirm(cfg.demo ? '退出试用？' : '退出登录？')) logout(); };
-  const dr = $('[data-act="demo-reset"]', m); if (dr) dr.onclick = () => { if (confirm('清掉试用时改过的内容，恢复成原来的示例数据？')) resetDemo(); };
+  $$('[data-y]', m).forEach(b => { if (b.classList.contains('chip')) b.onclick = () => { curYear = Number(b.dataset.y); lsSet('staffbonus.y', curYear); render(); }; });
+  $$('.r[data-pid]', m).forEach(el => el.onclick = () => editBonus(el.dataset.pid, curYear));
+  $$('td.c[data-pid]', m).forEach(el => el.onclick = () => editBonus(el.dataset.pid, Number(el.dataset.y)));
+  $$('[data-act="add-person"]', m).forEach(b => b.onclick = e => { e.stopPropagation(); editPerson(null, b.dataset.co); });
+  $$('[data-act="import"]', m).forEach(b => b.onclick = () => $('#imp-file').click());
+  $$('[data-act="export"]', m).forEach(b => b.onclick = exportXlsx);
+  $$('[data-act="sample"]', m).forEach(b => b.onclick = () => { loadSample(); toast('已载入示例数据，可以随便改，不要的话在设置里清空'); });
+  const tl = $('[data-act="to-login"]', m); if (tl) tl.onclick = () => { cfg = { url: cfg.url }; saveCfg(); showLogin('登录后用的是服务器上的账本；这台设备上的数据还在，可以先导出 Excel 再导入过去'); };
+  const lo = $('[data-act="logout"]', m); if (lo) lo.onclick = () => { if (confirm('退出登录？')) logout(); };
+  const wp = $('[data-act="wipe"]', m); if (wp) wp.onclick = () => {
+    if (!confirm('清空这台设备上的所有人员和奖金记录？\n建议先导出 Excel 备份。')) return;
+    for (const id of allIds()) if (rec(id)) put(id, rec(id), true);
+    render(); toast('已清空');
+  };
   const ib = $('#inv-btn', m); if (ib) ib.onclick = async () => {
     const em = $('#inv-email').value.trim(); if (!em) return;
-    try { await api(`/api/bonus/${book.id}/members`, { method: 'POST', body: { email: em } }); $('#inv-email').value = ''; toast('已邀请 ' + em + '，把邀请链接发给对方'); loadMembers(); }
-    catch (e) { toast(e.message); }
+    try { await api(`/api/bonus/${book.id}/members`, { method: 'POST', body: { email: em } }); $('#inv-email').value = ''; toast('已邀请 ' + em); loadMembers(); } catch (e) { toast(e.message); }
   };
-  const il = $('#inv-link', m); if (il) il.onclick = async () => {
-    if (cfg.demo) { toast('试用模式不能发邀请链接，登录后才能和同事共享'); return; }
-    const link = inviteLink();
-    try { if (navigator.share) await navigator.share({ title: '员工奖金', text: '用你的 Google 账号登录', url: link }); else { await navigator.clipboard.writeText(link); toast('链接已复制'); } }
-    catch { try { await navigator.clipboard.writeText(link); toast('链接已复制'); } catch { prompt('复制这个链接', link); } }
-  };
-  const ex = $('[data-act="export-xlsx"]', m); if (ex) ex.onclick = exportXlsx;
-  const im = $('[data-act="import-xlsx"]', m); if (im) im.onclick = () => $('#imp-file').click();
-  const imf = $('#imp-file', m); if (imf) imf.onchange = () => { if (imf.files[0]) importXlsx(imf.files[0]); imf.value = ''; };
-  const ps = $('[data-act="pin-set"]', m); if (ps) ps.onclick = () => askPin('set', () => { showView('app'); render(); });
-  const pc = $('[data-act="pin-clear"]', m); if (pc) pc.onclick = () => askPin('unlock', () => { localStorage.removeItem(PIN_KEY); showView('app'); render(); toast('已关闭密码'); });
-  if (tab === 'year') bindYearRows();
+  if (tab === 'set' && !cfg.local) loadMembers();
 }
+document.body.insertAdjacentHTML('beforeend', '<input type="file" id="imp-file" accept=".xlsx,.xls,.csv" class="hidden">');
+$('#imp-file').onchange = e => { const f = e.target.files[0]; if (f) importXlsx(f); e.target.value = ''; };
 
-// ───────────────────────── sheet ─────────────────────────
+// ───────────────────────── sheets (pop-ups) ─────────────────────────
 function sheet(html, onOpen) {
   const root = $('#sheet-root');
   root.innerHTML = `<div class="mask"><div class="sheet">${html}</div></div>`;
@@ -1049,6 +616,259 @@ function sheet(html, onOpen) {
 }
 function closeSheet() { $('#sheet-root').innerHTML = ''; }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+
+function editBonus(pid, y) {
+  const p = person(pid); if (!p) return;
+  const r = bonus(pid, y) || {};
+  let st = status(r); if (st === 'empty') st = 'pending';
+  const w = dateWarn(r, y);
+  sheet(`<button class="x" data-close>✕</button>
+    <h2>${esc(p.name)}</h2><div class="sub">${esc(p.company || '')} · ${y} 年额外奖金</div>
+    ${p.account || p.bank ? `<div class="acctbox"><span>🏦</span><div class="grow"><div class="sub">${esc(p.bank || '银行账号')}</div><b class="mv" id="acct-full" style="font-variant-numeric:tabular-nums">${esc(acctShort(p))}</b></div>
+      ${p.account ? '<button class="btn ghost sm" id="acct-show">显示</button><button class="btn ghost sm" id="acct-copy">复制</button>' : ''}</div>` : '<div style="height:10px"></div>'}
+    ${w ? `<div class="note-warn">⚠ ${esc(w)}</div>` : ''}
+    <div class="seg" id="seg">
+      <button data-s="paid">✅ 已发</button><button data-s="pending">⏳ 待发</button><button data-s="none">不发</button>
+    </div>
+    <div class="field" id="f-amt"><label>金额（泰铢）</label><input class="inp num" id="b-amt" inputmode="decimal" value="${r.amount != null ? fmt(r.amount) : ''}" placeholder="0"></div>
+    <div class="field" id="f-date"><label>发放日期</label>
+      <div class="row" style="flex-wrap:nowrap"><input class="inp" id="b-date" type="date" value="${esc(r.date || '')}"><button class="btn ghost sm" id="b-today">今天</button></div>
+      ${r.dateText && !r.date ? `<div class="sub">原来写的是：${esc(r.dateText)}</div>` : ''}</div>
+    <div class="field"><label>备注</label><input class="inp" id="b-note" value="${esc(r.note || '')}"></div>
+    <div class="row"><button class="btn grow" id="b-save" style="padding:12px">保存</button></div>
+    <div class="row" style="margin-top:12px;justify-content:space-between">
+      <button class="btn ghost sm" id="b-person">编辑 ${esc(p.name)} 的资料</button>
+      ${bonus(pid, y) ? '<button class="btn danger sm" id="b-clear">清除这一年</button>' : ''}</div>`, root => {
+    const seg = $('#seg', root);
+    const setSt = s => { st = s; $$('button', seg).forEach(b => b.classList.toggle('on', b.dataset.s === s));
+      $('#f-amt', root).classList.toggle('hidden', s === 'none'); $('#f-date', root).classList.toggle('hidden', s !== 'paid');
+      if (s === 'paid' && !$('#b-date', root).value) $('#b-date', root).value = todayIso(); };
+    $$('button', seg).forEach(b => b.onclick = () => setSt(b.dataset.s));
+    setSt(st);
+    $('#b-today', root).onclick = () => { $('#b-date', root).value = todayIso(); };
+    const sh = $('#acct-show', root); if (sh) sh.onclick = () => { $('#acct-full', root).textContent = p.account; sh.remove(); };
+    const cp = $('#acct-copy', root); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(String(p.account).replace(/\s/g, '')); toast('账号已复制'); } catch { prompt('复制账号', p.account); } };
+    $('#b-person', root).onclick = () => editPerson(pid);
+    const cl = $('#b-clear', root); if (cl) cl.onclick = () => { if (!confirm(`清除 ${p.name} ${y} 年的记录？`)) return; put(`yr:${pid}:${y}`, r, true); closeSheet(); render(); };
+    $('#b-save', root).onclick = () => {
+      const amount = num($('#b-amt', root).value), date = $('#b-date', root).value, note = $('#b-note', root).value.trim();
+      let d;
+      if (st === 'none') d = { none: true, note };
+      else if (st === 'paid') { if (!date) { toast('请选发放日期'); return; } d = { amount, date, note }; }
+      else d = { amount, note };
+      if (st !== 'none' && amount == null && !note) { toast('请填金额'); return; }
+      put(`yr:${pid}:${y}`, d); closeSheet(); render(); toast('已保存');
+    };
+    if (st !== 'none' && r.amount == null) setTimeout(() => $('#b-amt', root).focus(), 50);
+  });
+}
+
+function editPerson(pid, company) {
+  const p = pid ? person(pid) : { company: company || coDefault(), active: true };
+  sheet(`<button class="x" data-close>✕</button><h2>${pid ? '编辑人员' : '添加人员'}</h2><div style="height:12px"></div>
+    <div class="field"><label>姓名 *</label><input class="inp" id="p-name" value="${esc(p.name || '')}" placeholder="中文名 英文名"></div>
+    <div class="field"><label>公司</label><input class="inp" id="p-co" list="co-list" value="${esc(p.company || '')}">
+      <datalist id="co-list">${companies().map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
+    <div class="grid2">
+      <div class="field"><label>银行</label><input class="inp" id="p-bank" list="bank-list" value="${esc(p.bank || '')}" placeholder="Kbank">
+        <datalist id="bank-list">${BANKS.map(b => `<option value="${esc(b)}">`).join('')}</datalist></div>
+      <div class="field"><label>账号</label><input class="inp" id="p-acct" inputmode="numeric" value="${esc(p.account || '')}"></div>
+    </div>
+    <div class="field"><label>备注</label><input class="inp" id="p-note" value="${esc(p.note || '')}"></div>
+    <label class="row" style="margin-bottom:14px"><input type="checkbox" id="p-off" ${p.active === false ? 'checked' : ''}> 已离职（以后的年份不再显示，历史记录保留）</label>
+    <div class="row"><button class="btn grow" id="p-save" style="padding:12px">保存</button>${pid ? '<button class="btn danger" id="p-del">🗑 删除</button>' : ''}</div>`, root => {
+    $('#p-save', root).onclick = () => {
+      const name = $('#p-name', root).value.trim(); if (!name) { toast('请填姓名'); return; }
+      const d = Object.assign({}, pid ? rec('emp:' + pid) : {}, {
+        name, company: $('#p-co', root).value.trim(), bank: $('#p-bank', root).value.trim(),
+        account: $('#p-acct', root).value.trim(), note: $('#p-note', root).value.trim(), active: !$('#p-off', root).checked });
+      if (!pid) d.order = Math.max(0, ...people().map(x => x.order || 0)) + 1;
+      put('emp:' + (pid || uid()), d); closeSheet(); render(); toast('已保存');
+    };
+    const del = $('#p-del', root); if (del) del.onclick = () => {
+      if (!confirm(`删除「${p.name}」和这个人所有年份的奖金记录？\n（只是离职的话，勾选「已离职」就行，历史会保留）`)) return;
+      allYears().forEach(y => { if (bonus(pid, y)) put(`yr:${pid}:${y}`, bonus(pid, y), true); });
+      put('emp:' + pid, rec('emp:' + pid), true); closeSheet(); render(); toast('已删除');
+    };
+    if (!pid) setTimeout(() => $('#p-name', root).focus(), 50);
+  });
+}
+function coDefault() { return companies()[0] || ''; }
+
+// ───────────────────────── sample data ─────────────────────────
+function loadSample() {
+  const Y = THIS_YEAR;
+  const rows = [
+    ['Bergsoe Metals', '王小明 Xiaoming Wang', 'Kbank', '5071234567', [[350000, iso(Y - 1, 2, 3)], [500000, iso(Y, 2, 12)]]],
+    ['Bergsoe Metals', '李娜 Na Li', 'SCB', '5079876543', [[100000, iso(Y - 1, 3, 12)], [100000, iso(Y, 3, 1)]]],
+    ['Bergsoe Metals', '张伟 Wei Zhang', '', '', [[null, null, true], [null, null, true]]],
+    ['Bergsoe Metals', '刘洋 Yang Liu', '', '', [null, [30000, null]]],
+    ['Bergsoe Metals', 'Somchai', 'Kbank', '7911112222', [[100000, iso(Y - 1, 2, 12)], [100000, iso(2006, 3, 8)]]],
+    ['Panyaraksa', '王小明 Xiaoming Wang', '', '', [[350000, null], [200000, iso(Y, 2, 12)]]],
+    ['Panyaraksa', '陈刚 Gang Chen', 'BBL', '0568670001', [[100000, iso(Y - 1, 3, 2)], [100000, iso(Y, 3, 1)]]],
+    ['Panyaraksa', 'Nok', '', '', [[80000, iso(Y - 1, 3, 12)], [null, null, true]]],
+  ];
+  rows.forEach(([company, name, bank, account, bs], i) => {
+    const pid = uid() + i;
+    put('emp:' + pid, { name, company, bank, account, active: true, order: i + 1 });
+    bs.forEach((b, k) => { if (!b) return; const y = Y - 2 + k;
+      put(`yr:${pid}:${y}`, b[2] ? { none: true } : b[1] ? { amount: b[0], date: b[1] } : { amount: b[0] }); });
+  });
+  curYear = Y - 1; render();
+}
+
+// ───────────────────────── Excel ─────────────────────────
+function loadXLSX() {
+  return new Promise((res, rej) => {
+    if (window.XLSX) return res(window.XLSX);
+    const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    s.onload = () => res(window.XLSX); s.onerror = () => rej(new Error('Excel 组件加载失败，请检查网络')); document.head.appendChild(s);
+  });
+}
+const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+// "Feb 3, 25", "2025, Mar 12", "3月2日", "March 2", "Feb 12, 2025", "2026-02-12", "12/02/2026"
+function parseLooseDate(s, defYear) {
+  s = String(s || '').trim(); if (!s) return null;
+  let y = null, m = null, d = null, guessed = false;
+  let mm;
+  if ((mm = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/))) { y = +mm[1]; m = +mm[2]; d = +mm[3]; }
+  else if ((mm = s.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]?/))) { m = +mm[1]; d = +mm[2]; const yy = s.match(/(\d{4})\s*年/); if (yy) y = +yy[1]; }
+  else if ((mm = s.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?/i))) {
+    m = MONTHS[mm[1].toLowerCase()];
+    const nums = (s.replace(mm[0], ' ').match(/\d+/g) || []).map(Number);
+    const y4 = nums.find(n => n >= 1900); if (y4) { y = y4; nums.splice(nums.indexOf(y4), 1); }
+    if (nums.length) d = nums.shift();
+    if (!y && nums.length && nums[0] < 100) y = 2000 + nums[0];
+  } else if ((mm = s.match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})$/))) { d = +mm[1]; m = +mm[2]; y = +mm[3] < 100 ? 2000 + +mm[3] : +mm[3]; }
+  if (!m || !d || m > 12 || d > 31) return null;
+  if (!y) { y = defYear; guessed = true; }
+  return { date: iso(y, m, d), guessed };
+}
+// read a sheet into a grid of { v, w, date } using the cell's own type, so dates and account numbers survive
+function sheetGrid(X, ws) {
+  if (!ws || !ws['!ref']) return [];
+  const rg = X.utils.decode_range(ws['!ref']), grid = [];
+  for (let R = rg.s.r; R <= rg.e.r; R++) {
+    const row = [];
+    for (let C = rg.s.c; C <= rg.e.c; C++) {
+      const c = ws[X.utils.encode_cell({ r: R, c: C })];
+      if (!c) { row.push({ v: '', w: '' }); continue; }
+      let date = null;
+      if (c.t === 'd' && c.v instanceof Date) date = iso(c.v.getFullYear(), c.v.getMonth() + 1, c.v.getDate());
+      else if (c.t === 'n' && c.z && X.SSF.is_date(c.z)) { const p = X.SSF.parse_date_code(c.v); if (p) date = iso(p.y, p.m, p.d); }
+      let w = c.w != null ? String(c.w) : String(c.v);
+      if (c.t === 'n' && !date && /e\+/i.test(w)) w = String(c.v);   // long account numbers shown as 5.07E+08
+      row.push({ v: c.v, w, date });
+    }
+    grid.push(row);
+  }
+  return grid;
+}
+const cellText = c => (c && c.w != null ? c.w : '').trim();
+const cleanCo = s => s.replace(/[^\p{L}\p{N}\s&.,()（）'-]/gu, '').replace(/\s+/g, ' ').trim();
+const coKey = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+function parseBlocks(grid) {
+  const out = []; let cur = null;
+  for (const row of grid) {
+    const yearCols = [];
+    row.forEach((c, i) => { const m = cellText(c).match(/((?:19|20)\d{2})\s*年.*奖金/); if (m) yearCols.push({ year: +m[1], amt: i }); });
+    if (yearCols.length) {
+      const first = Math.min(...yearCols.map(x => x.amt));
+      let nameCol = -1, company = '', bankCol = -1;
+      for (let i = 0; i < first; i++) {
+        const t = cellText(row[i]);
+        if (/bank|银行|账号|account/i.test(t)) bankCol = i;
+        else if (t && t !== '.' && nameCol < 0 && !/^\d+$/.test(t)) { nameCol = i; company = cleanCo(t); }
+      }
+      if (nameCol < 0) nameCol = cur ? cur.nameCol : 1;
+      if (bankCol < 0) bankCol = cur && cur.bankCol >= 0 ? cur.bankCol : (nameCol + 1 < first ? nameCol + 1 : -1);
+      yearCols.forEach(yc => { const nx = cellText(row[yc.amt + 1]); yc.date = /日期|date|发放/i.test(nx) || (row[yc.amt + 1] && !/奖金/.test(nx)) ? yc.amt + 1 : -1; });
+      cur = { company: company || (cur && cur.company) || '', nameCol, bankCol, yearCols };
+      continue;
+    }
+    if (!cur) continue;
+    const name = cellText(row[cur.nameCol]);
+    if (!name || /^(total|合计|总计|小计)/i.test(name)) continue;
+    const p = { company: cur.company, name, bank: '', account: '', years: {} };
+    if (cur.bankCol >= 0) {
+      const b = cellText(row[cur.bankCol]);
+      const m = b.match(/^([A-Za-z一-龥]+)[\s:：-]*([\d\s-]+)$/);
+      if (m) { p.bank = m[1]; p.account = m[2].replace(/\s/g, ''); } else if (/^[\d\s-]+$/.test(b)) p.account = b.replace(/\s/g, ''); else if (b) p.bank = b;
+    }
+    for (const yc of cur.yearCols) {
+      const ac = row[yc.amt], at = cellText(ac);
+      const dc = yc.date >= 0 ? row[yc.date] : null, dt = cellText(dc);
+      if (!at && !dt) continue;
+      const r = {};
+      if (/^[x×✗✕]$/i.test(at)) r.none = true;
+      else { const a = typeof (ac && ac.v) === 'number' ? ac.v : num(at); if (a != null) r.amount = a; }
+      if (!r.none && dt && !/^([x×✗✕]|待发|未发|-|—)$/i.test(dt)) {
+        if (dc.date) r.date = dc.date;
+        else { const pd = parseLooseDate(dt, yc.year + 1); if (pd) { r.date = pd.date; if (pd.guessed) r.dateGuessed = true; } else r.dateText = dt; }
+      }
+      if (r.none || r.amount != null || r.date || r.dateText) p.years[yc.year] = r;
+    }
+    out.push(p);
+  }
+  return out;
+}
+async function importXlsx(file) {
+  try {
+    const X = await loadXLSX();
+    const wb = X.read(await file.arrayBuffer(), { type: 'array', cellDates: false, cellNF: true });
+    let best = null;
+    for (const name of wb.SheetNames) {
+      const ps = parseBlocks(sheetGrid(X, wb.Sheets[name]));
+      const n = ps.reduce((a, p) => a + Object.keys(p.years).length, 0);
+      if (ps.length && (!best || n > best.n)) best = { name, ps, n };
+    }
+    if (!best) { toast('没在表里找到「2024年额外奖金」这样的表头，请看设置里的格式说明', 5000); return; }
+    const cos = [...new Set(best.ps.map(p => p.company))];
+    const ys = [...new Set(best.ps.flatMap(p => Object.keys(p.years)))].sort();
+    if (!confirm(`从「${best.name}」读到：\n${cos.length} 家公司（${cos.join('、')}）\n${best.ps.length} 人，${best.n} 笔记录（${ys.join('、')} 年）\n\n导入吗？同一公司里同名的人会更新，不会重复。`)) return;
+    // reuse the spelling of a company that already exists ("PANYARAKSA" → "Panyaraksa")
+    const known = new Map(people().map(p => [coKey(p.company), p.company]));
+    best.ps.forEach(p => { const k = coKey(p.company); if (known.has(k)) p.company = known.get(k); else known.set(k, p.company); });
+    const existing = new Map(people().map(p => [(p.company || '') + '|' + p.name.trim(), p]));
+    let order = Math.max(0, ...people().map(x => x.order || 0));
+    let add = 0, upd = 0, warn = 0;
+    for (const p of best.ps) {
+      const ex = existing.get(p.company + '|' + p.name);
+      const pid = ex ? ex.id : uid() + (add);
+      const base = ex ? rec('emp:' + pid) : { active: true, order: ++order };
+      const d = Object.assign({}, base, { name: p.name, company: p.company });
+      if (p.bank) d.bank = p.bank; if (p.account) d.account = p.account;
+      put('emp:' + pid, d); ex ? upd++ : add++;
+      for (const [y, r] of Object.entries(p.years)) { put(`yr:${pid}:${y}`, Object.assign({}, bonus(pid, y) || {}, r)); if (dateWarn(r, +y)) warn++; }
+    }
+    curYear = +ys[ys.length - 1]; tab = 'year'; $$('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === 'year'));
+    render();
+    toast(`导入完成：新增 ${add} 人，更新 ${upd} 人${warn ? `；有 ${warn} 个日期标了 ⚠ 请检查` : ''}`, 5000);
+  } catch (e) { toast('导入失败：' + e.message, 5000); }
+}
+async function exportXlsx() {
+  try {
+    const X = await loadXLSX(); const wb = X.utils.book_new();
+    const ys = allYears(); const rows = [];
+    const all = people();
+    for (const c of companies()) {
+      const ps = all.filter(p => (p.company || '') === c && (p.active !== false || ys.some(y => bonus(p.id, y))));
+      if (!ps.length) continue;
+      rows.push(['', c, '银行账号', ...ys.flatMap(y => [`${y}年额外奖金`, '发放日期'])]);
+      ps.forEach((p, i) => rows.push([i + 1, p.name, [p.bank, p.account].filter(Boolean).join(' '), ...ys.flatMap(y => {
+        const r = bonus(p.id, y), s = status(r);
+        if (s === 'none') return ['x', 'x'];
+        return [r && r.amount != null ? r.amount : '', s === 'paid' ? (r.date || r.dateText) : s === 'pending' ? '待发' : ''];
+      })]));
+      rows.push(['', 'Total', '', ...ys.flatMap(y => [sumOf(ps, y).total, ''])]);
+      rows.push([]);
+    }
+    const ws = X.utils.aoa_to_sheet(rows);
+    ws['!cols'] = [{ wch: 4 }, { wch: 26 }, { wch: 20 }, ...ys.flatMap(() => [{ wch: 14 }, { wch: 12 }])];
+    X.utils.book_append_sheet(wb, ws, '额外奖金');
+    X.writeFile(wb, `员工奖金_${todayIso()}.xlsx`);
+  } catch (e) { toast(e.message); }
+}
 
 // ───────────────────────── boot ─────────────────────────
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
