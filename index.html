@@ -132,7 +132,7 @@ table.t tr.tot td{font-weight:700;background:#f4f9ef}
   <div class="login card">
     <img src="icon-192.png" width="64" height="64" alt="" style="border-radius:14px">
     <h1>员工奖金</h1>
-    <div class="sub" style="margin-bottom:16px">额外奖金 · 发放记录</div>
+    <div class="sub" style="margin-bottom:16px">额外奖金 · 发放记录 · 版本 <span id="ver"></span></div>
     <button class="btn" id="btn-local" style="width:100%;padding:12px">开始使用（数据存在这台设备）</button>
     <div class="sub" style="margin-top:6px">不用登录，马上能用</div>
     <div style="border-top:1px solid var(--line);margin-top:16px;padding-top:14px;text-align:left">
@@ -179,6 +179,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
 const todayIso = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 const THIS_YEAR = new Date().getFullYear();
+const APP_VERSION = '7 · 2026-12-01';   // also bump CACHE in sw.js
 let toastT;
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function lsGet(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } }
@@ -537,7 +538,7 @@ function viewYear() {
   </div>
   ${blocks}
   <button class="btn ghost" data-act="add-person" data-co="" style="width:100%;padding:13px;font-size:15px;margin-bottom:8px">＋ 添加人员（新公司）</button>
-  <div class="sub" style="text-align:center;margin-top:4px">点一行可以填金额、发放日期</div>`;
+  <div class="sub" style="text-align:center;margin-top:4px">点一行可以填金额、发放日期<br>版本 ${APP_VERSION}</div>`;
 }
 
 // ───────────────────────── compare view ─────────────────────────
@@ -592,7 +593,8 @@ function viewSet() {
       ${cfg.local && people().length ? '<button class="btn danger sm" data-act="wipe">清空这台设备上的数据</button>' : ''}
     </div>
     <div class="sub" style="margin-top:8px">右上角 👁 可以把金额和银行账号都遮住，给别人看屏幕时用。</div>
-  </div>`;
+  </div>
+  <div class="sub" style="text-align:center">版本 ${APP_VERSION}</div>`;
 }
 async function loadMembers() {
   try {
@@ -898,7 +900,12 @@ async function exportXlsx() {
 }
 
 // ───────────────────────── boot ─────────────────────────
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+$('#ver').textContent = APP_VERSION;
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+}
 start();
 </script>
 </body>

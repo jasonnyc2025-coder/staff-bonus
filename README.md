@@ -25,4 +25,4 @@
 接口在 Handy-Note 仓库的 `server/bonus.js`（迁移 `008_bonus.sql`），说明见那边的 README。
 
 ## 发布
-修改后把 `sw.js` 里的 `CACHE` 版本号加 1。
+修改后把 `sw.js` 里的 `CACHE` 版本号加 1，同时改 `index.html` 里的 `APP_VERSION`（页面底部和设置里会显示，用来确认手机上是不是新版本）。
