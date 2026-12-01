@@ -80,6 +80,8 @@ nav.tabs button.on{color:var(--pri2);font-weight:600}
 .paid{color:var(--ok)} .pending{color:var(--warn)} .none{color:#9aa4b2} .empty{color:#b9c0cb}
 .warn{color:var(--warn);font-weight:600}
 .r.flash{animation:flash 1.6s}
+.addrow{display:block;width:100%;border:0;border-top:1px dashed var(--line);background:#fafbfd;color:var(--pri2);font-size:15px;font-weight:500;padding:14px;text-align:center}
+.addrow:active{background:#eef2f7}
 @keyframes flash{0%{background:#fff4d6}100%{background:#fff}}
 
 /* compare table */
@@ -504,14 +506,14 @@ function viewYear() {
     const cs = sumOf(ps, y);
     return `<div class="co">
       <div class="co-h"><b>${esc(c || '（没填公司）')}</b><span class="sub">${ps.length} 人</span>
-        <button class="btn ghost sm" data-act="add-person" data-co="${esc(c)}">＋</button>
         <span class="tot money mv">${baht(cs.total)}</span></div>
       ${ps.map((p, i) => { const r = bonus(p.id, y); return `<div class="r" data-pid="${p.id}" data-flash="yr:${p.id}:${y}">
         <div class="no">${i + 1}</div>
         <div class="nm">${esc(p.name)}</div>
         <div class="acct mv">${esc(acctShort(p))}</div>
         <div class="amt money mv">${r && !r.none && r.amount != null ? baht(r.amount) : '<span class="empty">—</span>'}</div>
-        <div class="st">${statusHtml(r, y)}</div></div>`; }).join('') || '<div class="sub" style="padding:12px 14px">没有人员，点 ＋ 添加</div>'}
+        <div class="st">${statusHtml(r, y)}</div></div>`; }).join('')}
+      <button class="addrow" data-act="add-person" data-co="${esc(c)}">＋ 添加人员到 ${esc(c || '（没填公司）')}</button>
     </div>`;
   }).join('');
   return `
@@ -526,7 +528,8 @@ function viewYear() {
     <div class="stat"><div class="k">不发 / 未填</div><div class="v">${s.noneN} / ${s.emptyN}</div><div class="s">人</div></div>
   </div>
   ${blocks}
-  <div class="sub" style="text-align:center;margin-top:4px">点一行可以填金额、发放日期；点 ＋ 添加人员</div>`;
+  <button class="btn ghost" data-act="add-person" data-co="" style="width:100%;padding:13px;font-size:15px;margin-bottom:8px">＋ 添加人员（新公司）</button>
+  <div class="sub" style="text-align:center;margin-top:4px">点一行可以填金额、发放日期</div>`;
 }
 
 // ───────────────────────── compare view ─────────────────────────
@@ -680,7 +683,7 @@ function editBonus(pid, y) {
 }
 
 function editPerson(pid, company) {
-  const p = pid ? person(pid) : { company: company || coDefault(), active: true };
+  const p = pid ? person(pid) : { company: company === undefined ? coDefault() : company, active: true };
   sheet(`<button class="x" data-close>✕</button><h2>${pid ? '编辑人员' : '添加人员'}</h2><div style="height:12px"></div>
     <div class="field"><label>姓名 *</label><input class="inp" id="p-name" value="${esc(p.name || '')}" placeholder="中文名 英文名"></div>
     <div class="field"><label>公司</label><input class="inp" id="p-co" list="co-list" value="${esc(p.company || '')}">
