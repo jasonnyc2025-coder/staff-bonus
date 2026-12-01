@@ -112,6 +112,10 @@ table.t tr.tot td{font-weight:700;background:#f4f9ef}
 .seg button.on[data-s=paid]{background:var(--ok);border-color:var(--ok);color:#fff}
 .seg button.on[data-s=pending]{background:var(--warn);border-color:var(--warn);color:#fff}
 .seg button.on[data-s=none]{background:#7d8796;border-color:#7d8796;color:#fff}
+.frow{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border-radius:12px;padding:4px 6px 4px 14px;margin-bottom:8px;min-height:50px}
+.frow label{font-size:15px;color:var(--ink);flex:none}
+.frow #b-amt{width:160px;border:0;box-shadow:none;font-size:18px;font-weight:600;padding:6px 8px}
+.frow #b-date{width:150px;padding:7px 8px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 .acctbox{display:flex;align-items:center;gap:8px;background:#fff;border-radius:10px;padding:10px 12px;margin:10px 0 12px}
 .note-warn{background:#fff7e6;color:#8a5a00;border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:10px}
@@ -179,7 +183,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
 const todayIso = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 const THIS_YEAR = new Date().getFullYear();
-const APP_VERSION = '8 · 2026-12-01';   // also bump CACHE in sw.js
+const APP_VERSION = '9 · 2026-12-01';   // also bump CACHE in sw.js
 let toastT;
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function lsGet(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } }
@@ -658,11 +662,11 @@ function editBonus(pid, y) {
     <div class="seg" id="seg">
       <button data-s="paid">✅ 已发</button><button data-s="pending">⏳ 待发</button><button data-s="none">不发</button>
     </div>
-    <div class="field" id="f-amt"><label>金额（泰铢）</label><input class="inp num" id="b-amt" inputmode="decimal" value="${r.amount != null ? fmt(r.amount) : ''}" placeholder="0"></div>
-    <div class="field" id="f-date"><label>发放日期</label>
-      <div class="row" style="flex-wrap:nowrap"><input class="inp" id="b-date" type="date" value="${esc(r.date || '')}"><button class="btn ghost sm" id="b-today">今天</button></div>
-      ${r.dateText && !r.date ? `<div class="sub">原来写的是：${esc(r.dateText)}</div>` : ''}</div>
-    <div class="field"><label>备注</label><input class="inp" id="b-note" value="${esc(r.note || '')}"></div>
+    <div class="frow" id="f-amt"><label for="b-amt">金额 ฿</label><input class="inp num" id="b-amt" inputmode="decimal" value="${r.amount != null ? fmt(r.amount) : ''}" placeholder="0"></div>
+    <div class="frow" id="f-date"><label for="b-date">发放日期</label>
+      <div class="row" style="flex-wrap:nowrap;gap:6px"><input class="inp" id="b-date" type="date" value="${esc(r.date || '')}"><button class="btn ghost sm" id="b-today">今天</button></div></div>
+    ${r.dateText && !r.date ? `<div class="sub" style="margin:-6px 0 10px;text-align:right">原来写的是：${esc(r.dateText)}</div>` : ''}
+    <div class="frow"><label for="b-note">备注</label><input class="inp" id="b-note" value="${esc(r.note || '')}" placeholder="可不填" style="border:0;box-shadow:none;text-align:right;padding:6px 8px"></div>
     <div class="row"><button class="btn grow" id="b-save" style="padding:12px">保存</button></div>
     <div class="row" style="margin-top:12px;justify-content:space-between">
       <button class="btn ghost sm" id="b-person">编辑 ${esc(p.name)} 的资料</button>
@@ -674,6 +678,9 @@ function editBonus(pid, y) {
     $$('button', seg).forEach(b => b.onclick = () => setSt(b.dataset.s));
     setSt(st);
     $('#b-today', root).onclick = () => { $('#b-date', root).value = todayIso(); };
+    const amtIn = $('#b-amt', root);
+    amtIn.onblur = () => { const n = num(amtIn.value); if (n != null) amtIn.value = fmt(n); };
+    amtIn.onfocus = () => { const n = num(amtIn.value); if (n != null) amtIn.value = String(n); };
     const sh = $('#acct-show', root); if (sh) sh.onclick = () => { $('#acct-full', root).textContent = p.account; sh.remove(); };
     const cp = $('#acct-copy', root); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(String(p.account).replace(/\s/g, '')); toast('账号已复制'); } catch { prompt('复制账号', p.account); } };
     $('#b-person', root).onclick = () => editPerson(pid);
