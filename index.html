@@ -220,6 +220,22 @@ async function api(path, opt = {}) {
 
 // Local mode: a tiny stand-in for the server, kept in this browser.
 const LOCAL_KEY = 'staffbonus.local';
+// One-time move of data typed into the old trial version (staffbonus.demo) into local mode.
+(function migrateTrial() {
+  if (lsGet(LOCAL_KEY, null)) return;
+  const old = lsGet('staffbonus.demo', null);
+  if (!old || !old.records) return;
+  const db = { rev: 0, records: {}, migratedFromTrial: true };
+  let order = 0;
+  const add = (id, data) => { db.rev++; db.records[id] = { id, data, deleted: false, rev: db.rev }; };
+  for (const r of Object.values(old.records)) {
+    if (r.deleted || !r.data) continue;
+    const d = r.data;
+    if (r.id.startsWith('emp:') && d.name) add(r.id, { name: d.name, company: d.company || '', bank: '', account: '', note: d.note || '', active: d.active !== false, order: ++order });
+    else if (r.id.startsWith('yr:') && (d.bonus != null || d.note)) add(r.id, Object.assign({}, d.bonus != null ? { amount: d.bonus } : {}, d.note ? { note: d.note } : {}));
+  }
+  if (db.rev) lsSet(LOCAL_KEY, db);
+})();
 async function localApi(path, opt = {}) {
   const db = lsGet(LOCAL_KEY, null) || { rev: 0, records: {} };
   const u = new URL(path, 'http://x'); const what = u.pathname.split('/').filter(Boolean)[3];
