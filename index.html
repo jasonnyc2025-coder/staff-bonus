@@ -179,7 +179,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
 const todayIso = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 const THIS_YEAR = new Date().getFullYear();
-const APP_VERSION = '7 · 2026-12-01';   // also bump CACHE in sw.js
+const APP_VERSION = '8 · 2026-12-01';   // also bump CACHE in sw.js
 let toastT;
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function lsGet(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } }
@@ -519,7 +519,6 @@ function viewYear() {
         <div class="who"><div class="nm">${esc(p.name)}</div>${acctShort(p) ? `<div class="acct mv">${esc(acctShort(p))}</div>` : ''}</div>
         <div class="rt">${r && !r.none && r.amount != null ? `<div class="amt money mv">${baht(r.amount)}</div>` : ''}
         <div class="st">${statusHtml(r, y)}</div></div></div>`; }).join('')}
-      <button class="addrow" data-act="add-person" data-co="${esc(c)}">＋ 添加人员到 ${esc(c || '（没填公司）')}</button>
     </div>`;
   }).join('');
   return `
@@ -537,8 +536,8 @@ function viewYear() {
     </div>
   </div>
   ${blocks}
-  <button class="btn ghost" data-act="add-person" data-co="" style="width:100%;padding:13px;font-size:15px;margin-bottom:8px">＋ 添加人员（新公司）</button>
-  <div class="sub" style="text-align:center;margin-top:4px">点一行可以填金额、发放日期<br>版本 ${APP_VERSION}</div>`;
+  <button class="btn ghost" data-act="add-person" style="width:100%;padding:14px;font-size:16px">＋ 添加人员</button>
+  <div class="sub" style="text-align:center;margin-top:14px;font-size:12px;color:#aab2bf">版本 ${APP_VERSION}</div>`;
 }
 
 // ───────────────────────── compare view ─────────────────────────
