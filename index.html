@@ -186,7 +186,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
 const todayIso = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 const THIS_YEAR = new Date().getFullYear();
-const APP_VERSION = '13 · 2026-12-02';   // also bump CACHE in sw.js
+const APP_VERSION = '14 · 2026-12-02';   // also bump CACHE in sw.js
 let toastT;
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function lsGet(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } }
@@ -466,10 +466,25 @@ function yearList() {
   if (!ys.length) return [THIS_YEAR - 1];
   return ys;
 }
+let extraYear = null;   // a year picked with ＋ 年份 that has no records yet
 function pickYear() {
   const ys = yearList();
-  if (curYear == null || !(ys.includes(curYear) || curYear === Math.max(...ys) + 1 || curYear === Math.min(...ys) - 1)) curYear = ys[ys.length - 1];
+  if (curYear == null || !(ys.includes(curYear) || curYear === extraYear)) curYear = ys[ys.length - 1];
   return curYear;
+}
+function addYear() {
+  const ys = yearList(), lo = Math.min(...ys) - 1, hi = Math.max(...ys) + 1;
+  const go = y => { extraYear = y; curYear = y; lsSet('staffbonus.y', y); closeSheet(); render(); };
+  sheet(`<button class="x" data-close>✕</button><h2>添加年份</h2><div style="height:14px"></div>
+    <div class="grid2" style="gap:10px;margin-bottom:14px">
+      <button class="btn ghost" data-go="${lo}" style="padding:14px;font-size:16px">${lo} 年<div class="sub">往前一年</div></button>
+      <button class="btn ghost" data-go="${hi}" style="padding:14px;font-size:16px">${hi} 年<div class="sub">新的一年</div></button>
+    </div>
+    <div class="frow"><label for="y-other">其他年份</label>
+      <div class="row" style="flex-wrap:nowrap;gap:6px"><input class="inp num" id="y-other" inputmode="numeric" placeholder="例如 2020" style="width:120px"><button class="btn sm" id="y-ok">打开</button></div></div>`, root => {
+    $$('[data-go]', root).forEach(b => b.onclick = () => go(Number(b.dataset.go)));
+    $('#y-ok', root).onclick = () => { const y = Number($('#y-other', root).value); if (!(y >= 1990 && y <= 2100)) { toast('请填 4 位年份'); return; } go(y); };
+  });
 }
 
 function render() {
@@ -530,9 +545,8 @@ function viewYear() {
   }).join('');
   return `
   <div class="years">
-    <button class="chip ${y === Math.min(...ys) - 1 ? 'on' : ''}" data-y="${Math.min(...ys) - 1}">${y === Math.min(...ys) - 1 ? y + ' 年' : '＋ 更早'}</button>
-    ${ys.map(x => `<button class="chip ${x === y ? 'on' : ''}" data-y="${x}">${x} 年</button>`).join('')}
-    <button class="chip ${y === Math.max(...ys) + 1 ? 'on' : ''}" data-y="${Math.max(...ys) + 1}">${y === Math.max(...ys) + 1 ? y + ' 年' : '＋ 新的一年'}</button>
+    ${[...new Set([...ys, y])].sort((a, b) => a - b).map(x => `<button class="chip ${x === y ? 'on' : ''}" data-y="${x}">${x} 年</button>`).join('')}
+    <button class="chip" data-act="add-year">＋ 年份</button>
   </div>
   <div class="sum">
     <div class="k">${y} 年额外奖金合计 · ${list.length} 人</div>
@@ -619,6 +633,7 @@ async function loadMembers() {
 // ───────────────────────── bindings ─────────────────────────
 function bind() {
   const m = $('#main');
+  const ay = $('[data-act="add-year"]', m); if (ay) ay.onclick = addYear;
   $$('[data-y]', m).forEach(b => { if (b.classList.contains('chip')) b.onclick = () => { curYear = Number(b.dataset.y); lsSet('staffbonus.y', curYear); render(); }; });
   $$('.r[data-pid]', m).forEach(el => el.onclick = () => editBonus(el.dataset.pid, curYear));
   $$('td.c[data-pid]', m).forEach(el => el.onclick = () => editBonus(el.dataset.pid, Number(el.dataset.y)));
