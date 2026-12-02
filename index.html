@@ -186,7 +186,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
 const todayIso = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 const THIS_YEAR = new Date().getFullYear();
-const APP_VERSION = '12 · 2026-12-02';   // also bump CACHE in sw.js
+const APP_VERSION = '13 · 2026-12-02';   // also bump CACHE in sw.js
 let toastT;
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function lsGet(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } }
@@ -468,7 +468,7 @@ function yearList() {
 }
 function pickYear() {
   const ys = yearList();
-  if (curYear == null || !(ys.includes(curYear) || curYear === Math.max(...ys) + 1)) curYear = ys[ys.length - 1];
+  if (curYear == null || !(ys.includes(curYear) || curYear === Math.max(...ys) + 1 || curYear === Math.min(...ys) - 1)) curYear = ys[ys.length - 1];
   return curYear;
 }
 
@@ -530,6 +530,7 @@ function viewYear() {
   }).join('');
   return `
   <div class="years">
+    <button class="chip ${y === Math.min(...ys) - 1 ? 'on' : ''}" data-y="${Math.min(...ys) - 1}">${y === Math.min(...ys) - 1 ? y + ' 年' : '＋ 更早'}</button>
     ${ys.map(x => `<button class="chip ${x === y ? 'on' : ''}" data-y="${x}">${x} 年</button>`).join('')}
     <button class="chip ${y === Math.max(...ys) + 1 ? 'on' : ''}" data-y="${Math.max(...ys) + 1}">${y === Math.max(...ys) + 1 ? y + ' 年' : '＋ 新的一年'}</button>
   </div>
