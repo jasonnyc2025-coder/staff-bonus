@@ -127,35 +127,13 @@ table.t tr.tot td{font-weight:700;background:#f4f9ef}
 #toast.show{opacity:1}
 
 .center{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
-.login{max-width:380px;width:100%;text-align:center}
-.login h1{color:var(--pri);margin:8px 0 4px}
 .masked .mv{filter:blur(6px)}
 </style>
 </head>
 <body>
 
-<!-- Start -->
-<div id="v-login" class="center hidden">
-  <div class="login card">
-    <img src="icon-192.png" width="64" height="64" alt="" style="border-radius:14px">
-    <h1>员工奖金</h1>
-    <div class="sub" style="margin-bottom:16px">额外奖金 · 发放记录 · 版本 <span id="ver"></span></div>
-    <button class="btn" id="btn-local" style="width:100%;padding:12px">开始使用（数据存在这台设备）</button>
-    <div class="sub" style="margin-top:6px">不用登录，马上能用</div>
-    <div style="border-top:1px solid var(--line);margin-top:16px;padding-top:14px;text-align:left">
-      <div class="sub" style="margin-bottom:8px;text-align:center">或者用 Google 登录（可以和同事共享）</div>
-      <div class="field">
-        <label>服务器地址</label>
-        <input id="srv" class="inp" placeholder="https://your-server.com" autocapitalize="off" autocomplete="off">
-      </div>
-      <div id="gbtn" style="display:flex;justify-content:center;min-height:44px"></div>
-      <div id="login-note" class="sub" style="margin-top:6px;text-align:center"></div>
-    </div>
-  </div>
-</div>
-
 <!-- App -->
-<div id="v-app" class="hidden">
+<div id="v-app">
   <header>
     <h1 id="h-title">员工奖金</h1>
     <span class="dot" id="sync-dot" title=""></span>
@@ -186,7 +164,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
 const todayIso = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 const THIS_YEAR = new Date().getFullYear();
-const APP_VERSION = '14 · 2026-12-02';   // also bump CACHE in sw.js
+const APP_VERSION = '15 · 2026-12-02';   // also bump CACHE in sw.js
 let toastT;
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function lsGet(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } }
@@ -194,47 +172,14 @@ function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch
 const DEFAULT_COMPANIES = ['Bergsoe Metals', 'Panyaraksa'];
 const BANKS = ['Kbank', 'SCB', 'BBL', 'KTB', 'Krungsri', 'TTB', 'GSB', 'UOB', '中国银行', '工商银行'];
 
-// ───────────────────────── auth / config ─────────────────────────
-// cfg: { local: true }  or  { url, token, name, email, picture }
-const CFG_KEY = 'staffbonus.cloud';
-let cfg = lsGet(CFG_KEY, null);
-if (cfg && cfg.demo) { cfg = { url: cfg.url, local: true }; lsSet(CFG_KEY, cfg); }   // old trial mode → local mode
-(function adoptHandyNote() {
-  const qs = new URLSearchParams(location.search);
-  const s = qs.get('s');
-  if (s && /^https?:\/\//.test(s)) {
-    cfg = { url: s.replace(/\/$/, '') }; lsSet(CFG_KEY, cfg);
-    history.replaceState(null, '', location.pathname);
-  }
-  if (cfg && (cfg.token || cfg.local)) return;
-  const hn = lsGet('quicknotes.cloud', null);
-  if (hn && hn.url) {
-    cfg = Object.assign({}, cfg || {}, { url: cfg && cfg.url || hn.url });
-    if (hn.token && cfg.url === hn.url) Object.assign(cfg, { token: hn.token, name: hn.name, email: hn.email, picture: hn.picture });
-  }
-})();
-function saveCfg() { lsSet(CFG_KEY, cfg); }
+// ───────────────────────── storage ─────────────────────────
+// Everything lives in this browser's localStorage; nothing is sent anywhere.
 const LOCAL_USER = { name: '这台设备', email: 'local@device' };
+const api = (path, opt) => localApi(path, opt);
+// drop settings left by older versions that could talk to a server
+try { localStorage.removeItem('staffbonus.cloud'); localStorage.removeItem('staffbonus.book'); } catch {}
 
-async function api(path, opt = {}) {
-  if (cfg && cfg.local) return localApi(path, opt);
-  const ctl = new AbortController();
-  const tm = setTimeout(() => ctl.abort(), opt.timeout || 20000);
-  try {
-    const r = await fetch(cfg.url + path, {
-      method: opt.method || 'GET',
-      headers: Object.assign({ 'Content-Type': 'application/json' }, cfg.token ? { Authorization: 'Bearer ' + cfg.token } : {}),
-      body: opt.body ? JSON.stringify(opt.body) : undefined,
-      signal: ctl.signal
-    });
-    const j = await r.json().catch(() => ({}));
-    if (r.status === 401) { const e = new Error(j.error || '登录已过期'); e.auth = true; throw e; }
-    if (!r.ok) { const e = new Error(j.error || ('服务器错误 ' + r.status)); e.status = r.status; throw e; }
-    return j;
-  } finally { clearTimeout(tm); }
-}
-
-// Local mode: a tiny stand-in for the server, kept in this browser.
+// A tiny record store with the same shape as the old server API, kept in this browser.
 const LOCAL_KEY = 'staffbonus.local';
 // One-time move of data typed into the old trial version (staffbonus.demo) into local mode.
 (function migrateTrial() {
@@ -264,55 +209,11 @@ async function localApi(path, opt = {}) {
   throw new Error('本机模式不支持这个操作');
 }
 
-function showView(v) { ['login', 'app'].forEach(x => $('#v-' + x).classList.toggle('hidden', x !== v)); }
-function loadGSI() {
-  return new Promise(res => {
-    if (window.google && google.accounts) return res();
-    const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client';
-    s.onload = res; s.onerror = res; document.head.appendChild(s);
-  });
-}
-function showLogin(msg) {
-  stopSync(); showView('login');
-  const srv = $('#srv'); srv.value = (cfg && cfg.url) || '';
-  $('#login-note').textContent = msg || '';
-  if (srv.value) renderGoogleBtn(srv.value);
-}
-$('#btn-local').onclick = () => { cfg = { url: cfg && cfg.url, local: true }; saveCfg(); start(); };
-$('#srv').addEventListener('change', e => { const u = e.target.value.trim().replace(/\/$/, ''); if (u) renderGoogleBtn(u); });
-async function renderGoogleBtn(url) {
-  const note = $('#login-note'), box = $('#gbtn'); box.innerHTML = ''; note.textContent = '正在连接服务器…';
-  try {
-    const r = await fetch(url + '/api/config'); if (!r.ok) throw new Error('服务器无法连接');
-    const { googleClientId } = await r.json();
-    await loadGSI(); if (!window.google) throw new Error('Google 登录加载失败');
-    google.accounts.id.initialize({ client_id: googleClientId, callback: resp => onGoogle(resp, url), auto_select: false });
-    google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', width: 260, locale: 'zh-CN', text: 'signin_with' });
-    note.textContent = '';
-  } catch (e) { note.textContent = '⚠️ ' + e.message; }
-}
-async function onGoogle(resp, url) {
-  const note = $('#login-note'); note.textContent = '登录中…';
-  try {
-    const r = await fetch(url + '/api/auth/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_token: resp.credential }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(r.status === 403 ? '这个 Google 账号还没被邀请，请联系账本主人' : (j.error || '登录失败'));
-    cfg = { url, token: j.token, name: j.name, email: j.email, picture: j.picture };
-    saveCfg(); start();
-  } catch (e) { note.textContent = '❌ ' + e.message; }
-}
-function logout() {
-  stopSync();
-  cfg = { url: cfg && cfg.url }; saveCfg();
-  try { google.accounts.id.disableAutoSelect(); } catch {}
-  showLogin('');
-}
-
 // ───────────────────────── data store ─────────────────────────
 // emp:<id>        { name, company, bank, account, note, order, active }
 // yr:<id>:<year>  { amount, date: 'YYYY-MM-DD', dateText, dateGuessed, none, note }
 let book = null, store = {}, pending = {}, rev = 0;
-const me = () => cfg.local ? LOCAL_USER : cfg;
+const me = () => LOCAL_USER;
 const storeKey = () => 'staffbonus.data.' + book.id + '.' + me().email;
 function persist() { lsSet(storeKey(), { store, pending, rev }); }
 function restore() { const s = lsGet(storeKey(), null); store = (s && s.store) || {}; pending = (s && s.pending) || {}; rev = (s && s.rev) || 0; }
@@ -370,7 +271,7 @@ function kickPush() { clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, 3
 function label(id) { const p = id.split(':'); const e = person(p[1]); return (e ? e.name : '某人') + (p[0] === 'yr' ? ` ${p[2]} 年` : ''); }
 async function pushNow() {
   if (!syncOn || pushing) return;
-  const ids = Object.keys(pending); if (!ids.length) { setDot('ok', cfg.local ? '数据存在这台设备' : '已同步'); return; }
+  const ids = Object.keys(pending); if (!ids.length) { setDot('ok', '已保存在这台设备'); return; }
   pushing = true; setDot('busy', '保存中…');
   try {
     const sent = {}; ids.forEach(id => sent[id] = pending[id]);
@@ -388,10 +289,9 @@ async function pushNow() {
     }
     persist(); backoff = 0;
     if (j.rejected.length) render();
-    setDot(Object.keys(pending).length ? 'busy' : 'ok', cfg.local ? '数据存在这台设备' : '已同步');
+    setDot(Object.keys(pending).length ? 'busy' : 'ok', '已保存在这台设备');
   } catch (e) {
-    if (e.auth) return showLogin('登录已过期，请重新登录');
-    setDot('err', '同步失败：' + e.message);
+    setDot('err', '保存失败：' + e.message);
   } finally {
     pushing = false;
     if (Object.keys(pending).length) setTimeout(pushNow, Math.min(30000, 2000 * (++backoff)));
@@ -407,51 +307,16 @@ function applyRemote(records) {
   return changed;
 }
 async function pollLoop() {
-  if (cfg.local) {
-    const j = await localApi(`/api/bonus/${book.id}/sync?since=${rev}`);
-    const changed = applyRemote(j.records); rev = j.rev; persist(); if (changed) render();
-    setDot('ok', '数据存在这台设备'); return;
-  }
-  while (syncOn) {
-    pollCtl = new AbortController();
-    try {
-      const wait = rev ? 25 : 0;
-      const r = await fetch(`${cfg.url}/api/bonus/${book.id}/sync?since=${rev}&wait=${wait}`, { headers: { Authorization: 'Bearer ' + cfg.token }, signal: pollCtl.signal });
-      if (r.status === 401) return showLogin('登录已过期，请重新登录');
-      if (r.status === 403) return showLogin('你已没有这个账本的权限');
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const j = await r.json();
-      if (!j.unchanged && j.records) { const changed = applyRemote(j.records); rev = j.rev; persist(); if (changed) render(); }
-      else if (j.rev) rev = Math.max(rev, j.rev);
-      if (!Object.keys(pending).length) setDot('ok', '已同步');
-      backoff = 0;
-    } catch (e) {
-      if (!syncOn) return;
-      if (e.name !== 'AbortError') { setDot('err', '离线，稍后重试'); await new Promise(r => setTimeout(r, Math.min(30000, 2000 * (++backoff)))); }
-    }
-  }
+  const j = await localApi(`/api/bonus/${book.id}/sync?since=${rev}`);
+  const changed = applyRemote(j.records); rev = j.rev; persist(); if (changed) render();
+  setDot('ok', '已保存在这台设备');
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && book && !cfg.local && pollCtl) pollCtl.abort(); });
 
 // ───────────────────────── start ─────────────────────────
 async function start() {
-  if (!cfg || !(cfg.local || (cfg.url && cfg.token))) return showLogin();
-  try {
-    const j = await api('/api/bonus/books');
-    if (!j.books.length) return showLogin('这个账号还没有被邀请到任何账本');
-    const savedId = lsGet('staffbonus.book', null);
-    book = j.books.find(b => b.id === savedId) || j.books[0];
-    if (!cfg.local) lsSet('staffbonus.book', book.id);
-  } catch (e) {
-    if (e.auth || e.status === 403) { cfg = { url: cfg.url }; saveCfg(); return showLogin('请重新登录'); }
-    const savedId = lsGet('staffbonus.book', null);
-    if (!savedId) return showLogin('⚠️ ' + e.message);
-    book = { id: savedId, name: '员工奖金', role: 'editor' };
-    toast('离线：显示本机缓存');
-  }
+  book = { id: 'local', name: '员工奖金', role: 'owner' };
   restore();
-  $('#h-title').textContent = book.ownerName && book.role !== 'owner' ? `员工奖金 · ${book.ownerName}` : '员工奖金';
-  showView('app'); render(); syncOn = true; pollLoop(); pushNow();
+  render(); syncOn = true; pollLoop(); pushNow();
 }
 
 // ───────────────────────── UI state ─────────────────────────
@@ -587,17 +452,8 @@ function viewCmp() {
 
 // ───────────────────────── settings ─────────────────────────
 function viewSet() {
-  const acct = cfg.local
-    ? `<div class="card"><h3 style="margin:0 0 4px;font-size:16px">数据保存在这台设备</h3>
-        <div class="sub">换手机、换浏览器或清除浏览器数据就看不到了，记得定期「导出 Excel」备份。<br>想和同事共享、多台设备同步，需要用 Google 登录。</div>
-        <div class="row" style="margin-top:10px"><button class="btn ghost sm" data-act="to-login">用 Google 登录…</button></div></div>`
-    : `<div class="card"><div class="row">
-        <div class="grow"><b>${esc(cfg.name || '')}</b><div class="sub">${esc(cfg.email || '')}</div></div>
-        <button class="btn ghost sm" data-act="logout">退出</button></div>
-        <div class="sub" style="margin-top:8px">服务器：${esc(cfg.url)}</div></div>
-      <div class="card"><h3 style="margin:0 0 4px;font-size:16px">共享成员</h3>
-        <div id="members" class="sub">加载中…</div>
-        ${book.role === 'owner' ? `<div class="row" style="margin-top:10px"><input class="inp grow" id="inv-email" type="email" placeholder="对方的 Google 邮箱" autocapitalize="off" style="width:auto"><button class="btn" id="inv-btn">邀请</button></div>` : ''}</div>`;
+  const acct = `<div class="card"><h3 style="margin:0 0 4px;font-size:16px">数据保存在这台设备</h3>
+        <div class="sub">数据只存在这台设备的浏览器里，不会上传到任何地方。换手机、换浏览器或清除浏览器数据就看不到了，记得定期「导出 Excel」备份。</div></div>`;
   return `
   <div class="card"><h3 style="margin:0 0 8px;font-size:16px">Excel</h3>
     <div class="row">
@@ -611,25 +467,12 @@ function viewSet() {
     <div class="row">
       <button class="btn ghost sm" data-act="add-person">＋ 添加人员</button>
       ${people().length ? '' : '<button class="btn ghost sm" data-act="sample">载入示例数据</button>'}
-      ${cfg.local && people().length ? '<button class="btn danger sm" data-act="wipe">清空这台设备上的数据</button>' : ''}
+      ${people().length ? '<button class="btn danger sm" data-act="wipe">清空这台设备上的数据</button>' : ''}
     </div>
     <div class="sub" style="margin-top:8px">右上角 👁 可以把金额和银行账号都遮住，给别人看屏幕时用。</div>
   </div>
   <div class="sub" style="text-align:center">版本 ${APP_VERSION}</div>`;
 }
-async function loadMembers() {
-  try {
-    const j = await api(`/api/bonus/${book.id}/members`);
-    const box = $('#members'); if (!box) return;
-    box.innerHTML = j.members.map(m => `<div class="row" style="padding:6px 0"><div class="grow"><b style="color:var(--ink)">${esc(m.name || '（还没登录过）')}</b>${m.role === 'owner' ? '（主人）' : ''}<div>${esc(m.email)}</div></div>
-      ${j.role === 'owner' && m.role !== 'owner' ? `<button class="btn danger sm" data-rm="${esc(m.email)}">移除</button>` : ''}</div>`).join('');
-    $$('[data-rm]', box).forEach(b => b.onclick = async () => {
-      if (!confirm(`移除 ${b.dataset.rm}？`)) return;
-      try { await api(`/api/bonus/${book.id}/members/${encodeURIComponent(b.dataset.rm)}`, { method: 'DELETE' }); toast('已移除'); loadMembers(); } catch (e) { toast(e.message); }
-    });
-  } catch (e) { const box = $('#members'); if (box) box.textContent = '无法加载：' + e.message; }
-}
-
 // ───────────────────────── bindings ─────────────────────────
 function bind() {
   const m = $('#main');
@@ -641,18 +484,11 @@ function bind() {
   $$('[data-act="import"]', m).forEach(b => b.onclick = () => $('#imp-file').click());
   $$('[data-act="export"]', m).forEach(b => b.onclick = exportXlsx);
   $$('[data-act="sample"]', m).forEach(b => b.onclick = () => { loadSample(); toast('已载入示例数据，可以随便改，不要的话在设置里清空'); });
-  const tl = $('[data-act="to-login"]', m); if (tl) tl.onclick = () => { cfg = { url: cfg.url }; saveCfg(); showLogin('登录后用的是服务器上的账本；这台设备上的数据还在，可以先导出 Excel 再导入过去'); };
-  const lo = $('[data-act="logout"]', m); if (lo) lo.onclick = () => { if (confirm('退出登录？')) logout(); };
   const wp = $('[data-act="wipe"]', m); if (wp) wp.onclick = () => {
     if (!confirm('清空这台设备上的所有人员和奖金记录？\n建议先导出 Excel 备份。')) return;
     for (const id of allIds()) if (rec(id)) put(id, rec(id), true);
     render(); toast('已清空');
   };
-  const ib = $('#inv-btn', m); if (ib) ib.onclick = async () => {
-    const em = $('#inv-email').value.trim(); if (!em) return;
-    try { await api(`/api/bonus/${book.id}/members`, { method: 'POST', body: { email: em } }); $('#inv-email').value = ''; toast('已邀请 ' + em); loadMembers(); } catch (e) { toast(e.message); }
-  };
-  if (tab === 'set' && !cfg.local) loadMembers();
 }
 document.body.insertAdjacentHTML('beforeend', '<input type="file" id="imp-file" accept=".xlsx,.xls,.csv" class="hidden">');
 $('#imp-file').onchange = e => { const f = e.target.files[0]; if (f) importXlsx(f); e.target.value = ''; };
@@ -925,7 +761,6 @@ async function exportXlsx() {
 }
 
 // ───────────────────────── boot ─────────────────────────
-$('#ver').textContent = APP_VERSION;
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').then(reg => {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
