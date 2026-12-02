@@ -1,6 +1,6 @@
 // App-shell cache only. API calls (your server) are never cached here.
 // Bump CACHE on every deploy so phones pick up the new version.
-const CACHE = 'staffbonus-v11';
+const CACHE = 'staffbonus-v12';
 const SHELL = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
