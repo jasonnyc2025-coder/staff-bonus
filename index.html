@@ -164,7 +164,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
 const todayIso = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 const THIS_YEAR = new Date().getFullYear();
-const APP_VERSION = '15 · 2026-12-02';   // also bump CACHE in sw.js
+const APP_VERSION = '17 · 2026-12-03';   // also bump CACHE in sw.js
 let toastT;
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function lsGet(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } }
@@ -173,11 +173,35 @@ const DEFAULT_COMPANIES = ['Bergsoe Metals', 'Panyaraksa'];
 const BANKS = ['Kbank', 'SCB', 'BBL', 'KTB', 'Krungsri', 'TTB', 'GSB', 'UOB', '中国银行', '工商银行'];
 
 // ───────────────────────── storage ─────────────────────────
-// Everything lives in this browser's localStorage; nothing is sent anywhere.
+// Local (this browser) by default. After signing in with Google against the
+// Handy Note server, records live there instead (server/bonus.js in Handy-Note).
+// This app never reads Handy Note's own saved login.
 const LOCAL_USER = { name: '这台设备', email: 'local@device' };
-const api = (path, opt) => localApi(path, opt);
-// drop settings left by older versions that could talk to a server
-try { localStorage.removeItem('staffbonus.cloud'); localStorage.removeItem('staffbonus.book'); } catch {}
+const CFG_KEY = 'staffbonus.cloud';
+const SERVER_KEY = 'staffbonus.server';   // the Handy Note server address you typed, remembered on this device only
+let cfg = lsGet(CFG_KEY, null);                 // null | { url, token, name, email, picture }
+if (cfg && !cfg.token) cfg = null;
+const cloud = () => !!(cfg && cfg.token);
+function saveCfg() { lsSet(CFG_KEY, cfg); }
+async function api(path, opt = {}) {
+  if (!cloud()) return localApi(path, opt);
+  const ctl = new AbortController();
+  const tm = setTimeout(() => ctl.abort(), opt.timeout || 20000);
+  try {
+    let r;
+    try {
+      r = await fetch(cfg.url + path, {
+        method: opt.method || 'GET',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.token },
+        body: opt.body ? JSON.stringify(opt.body) : undefined, signal: ctl.signal });
+    } catch (e) { const x = new Error('连不上随手记服务器'); x.offline = true; throw x; }
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) { const e = new Error('登录已过期，请重新登录'); e.auth = true; throw e; }
+    if (r.status === 404 && path.startsWith('/api/bonus/books')) { const e = new Error('随手记服务器还没有更新到带奖金功能的版本'); e.noBonus = true; throw e; }
+    if (!r.ok) { const e = new Error(j.error || ('服务器错误 ' + r.status)); e.status = r.status; throw e; }
+    return j;
+  } finally { clearTimeout(tm); }
+}
 
 // A tiny record store with the same shape as the old server API, kept in this browser.
 const LOCAL_KEY = 'staffbonus.local';
@@ -213,7 +237,7 @@ async function localApi(path, opt = {}) {
 // emp:<id>        { name, company, bank, account, note, order, active }
 // yr:<id>:<year>  { amount, date: 'YYYY-MM-DD', dateText, dateGuessed, none, note }
 let book = null, store = {}, pending = {}, rev = 0;
-const me = () => LOCAL_USER;
+const me = () => cloud() ? { name: cfg.name || cfg.email, email: cfg.email } : LOCAL_USER;
 const storeKey = () => 'staffbonus.data.' + book.id + '.' + me().email;
 function persist() { lsSet(storeKey(), { store, pending, rev }); }
 function restore() { const s = lsGet(storeKey(), null); store = (s && s.store) || {}; pending = (s && s.pending) || {}; rev = (s && s.rev) || 0; }
@@ -271,7 +295,7 @@ function kickPush() { clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, 3
 function label(id) { const p = id.split(':'); const e = person(p[1]); return (e ? e.name : '某人') + (p[0] === 'yr' ? ` ${p[2]} 年` : ''); }
 async function pushNow() {
   if (!syncOn || pushing) return;
-  const ids = Object.keys(pending); if (!ids.length) { setDot('ok', '已保存在这台设备'); return; }
+  const ids = Object.keys(pending); if (!ids.length) { setDot('ok', savedText()); return; }
   pushing = true; setDot('busy', '保存中…');
   try {
     const sent = {}; ids.forEach(id => sent[id] = pending[id]);
@@ -289,9 +313,10 @@ async function pushNow() {
     }
     persist(); backoff = 0;
     if (j.rejected.length) render();
-    setDot(Object.keys(pending).length ? 'busy' : 'ok', '已保存在这台设备');
+    setDot(Object.keys(pending).length ? 'busy' : 'ok', savedText());
   } catch (e) {
-    setDot('err', '保存失败：' + e.message);
+    if (e.auth) { disconnect('登录已过期，请在设置里重新连接随手记'); return; }
+    setDot('err', (cloud() ? '还没同步：' : '保存失败：') + e.message);
   } finally {
     pushing = false;
     if (Object.keys(pending).length) setTimeout(pushNow, Math.min(30000, 2000 * (++backoff)));
@@ -306,17 +331,119 @@ function applyRemote(records) {
   }
   return changed;
 }
+const savedText = () => cloud() ? '已同步到随手记云端' : '已保存在这台设备';
 async function pollLoop() {
-  const j = await localApi(`/api/bonus/${book.id}/sync?since=${rev}`);
-  const changed = applyRemote(j.records); rev = j.rev; persist(); if (changed) render();
-  setDot('ok', '已保存在这台设备');
+  if (!cloud()) {
+    const j = await localApi(`/api/bonus/${book.id}/sync?since=${rev}`);
+    const changed = applyRemote(j.records); rev = j.rev; persist(); if (changed) render();
+    setDot('ok', savedText()); return;
+  }
+  let first = true;
+  while (syncOn && cloud()) {
+    pollCtl = new AbortController();
+    try {
+      const wait = first ? 0 : 25;
+      const r = await fetch(`${cfg.url}/api/bonus/${book.id}/sync?since=${rev}&wait=${wait}`, { headers: { Authorization: 'Bearer ' + cfg.token }, signal: pollCtl.signal });
+      if (r.status === 401) return disconnect('登录已过期，请在设置里重新连接随手记');
+      if (r.status === 403) return disconnect('你已没有这个账本的权限');
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      if (!j.unchanged && j.records) { const changed = applyRemote(j.records); rev = j.rev; persist(); if (changed) render(); }
+      else if (j.rev) rev = Math.max(rev, j.rev);
+      if (!Object.keys(pending).length) setDot('ok', savedText());
+      backoff = 0;
+      if (first) { first = false; offerUpload(); }
+    } catch (e) {
+      if (!syncOn) return;
+      if (e.name !== 'AbortError') { setDot('err', '离线，稍后重试'); await new Promise(r => setTimeout(r, Math.min(30000, 2000 * (++backoff)))); }
+    }
+  }
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && cloud() && pollCtl) pollCtl.abort(); });
 
 // ───────────────────────── start ─────────────────────────
 async function start() {
-  book = { id: 'local', name: '员工奖金', role: 'owner' };
+  stopSync();
+  if (cloud()) {
+    try {
+      const j = await api('/api/bonus/books');
+      if (!j.books.length) throw Object.assign(new Error('这个账号还没有奖金账本'), { status: 403 });
+      const savedId = lsGet('staffbonus.book', null);
+      book = j.books.find(b => b.id === savedId) || j.books[0];
+      lsSet('staffbonus.book', book.id);
+    } catch (e) {
+      const savedId = lsGet('staffbonus.book', null);
+      if (e.offline && savedId) { book = { id: savedId, name: '员工奖金', role: 'owner' }; toast('连不上随手记服务器，先显示上次的内容'); }
+      else { disconnect(e.message); return; }
+    }
+  } else book = { id: 'local', name: '员工奖金', role: 'owner' };
   restore();
+  $('#h-title').textContent = cloud() ? '员工奖金 ☁️' : '员工奖金';
   render(); syncOn = true; pollLoop(); pushNow();
+}
+
+// ───────────────────────── Handy Note cloud ─────────────────────────
+function disconnect(msg) {
+  stopSync(); cfg = null; saveCfg();
+  try { google.accounts.id.disableAutoSelect(); } catch {}
+  if (msg) toast(msg, 5000);
+  start();
+}
+function loadGSI() {
+  return new Promise(res => {
+    if (window.google && google.accounts) return res();
+    const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client';
+    sc.onload = res; sc.onerror = res; document.head.appendChild(sc);
+  });
+}
+async function renderGoogleBtn() {
+  const note = $('#cl-note'), box = $('#gbtn'); if (!box) return;
+  let url = ($('#cl-url').value || '').trim().replace(/\/+$/, '');
+  box.innerHTML = '';
+  if (!url) { note.textContent = '先填随手记服务器的地址（随手记「云同步设置」里能看到）'; return; }
+  if (!/^https?:\/\//i.test(url)) { url = 'https://' + url; $('#cl-url').value = url; }
+  note.textContent = '正在连接随手记服务器…';
+  try {
+    let r;
+    try { r = await fetch(url + '/api/config'); } catch { throw new Error('连不上这个服务器，请检查地址'); }
+    if (!r.ok) throw new Error('连不上这个服务器，请检查地址');
+    lsSet(SERVER_KEY, url);
+    const { googleClientId } = await r.json();
+    await loadGSI(); if (!window.google) throw new Error('Google 登录加载失败，请检查网络');
+    google.accounts.id.initialize({ client_id: googleClientId, callback: resp => onGoogle(resp, url), auto_select: false });
+    google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', width: 260, locale: 'zh-CN', text: 'signin_with' });
+    note.textContent = '用你登录随手记的那个 Google 账号';
+  } catch (e) { note.textContent = '⚠️ ' + e.message; }
+}
+async function onGoogle(resp, url) {
+  const note = $('#cl-note'); if (note) note.textContent = '登录中…';
+  try {
+    const r = await fetch(url + '/api/auth/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_token: resp.credential }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(r.status === 403 ? '这个 Google 账号不能登录随手记' : (j.error || '登录失败'));
+    cfg = { url, token: j.token, name: j.name, email: j.email, picture: j.picture }; saveCfg();
+    lsSet('staffbonus.uploadAsked', false);
+    await start();
+    if (cloud()) toast('已连接随手记云端');
+  } catch (e) { if (note) note.textContent = '❌ ' + e.message; }
+}
+// records typed into local mode on this device
+function localRecords() {
+  const db = lsGet(LOCAL_KEY, null); if (!db || !db.records) return [];
+  return Object.values(db.records).filter(r => !r.deleted && r.data);
+}
+function uploadLocal() {
+  const list = localRecords().filter(r => !rec(r.id));
+  if (!list.length) { toast('没有需要上传的内容（云端已经都有了）'); return 0; }
+  list.forEach(r => { const d = Object.assign({}, r.data); delete d.modified; delete d.modifiedBy; put(r.id, d); });
+  render(); toast(`正在上传 ${list.filter(r => r.id.startsWith('emp:')).length} 人的数据…`);
+  return list.length;
+}
+function offerUpload() {
+  if (lsGet('staffbonus.uploadAsked', false)) return;
+  lsSet('staffbonus.uploadAsked', true);
+  const n = localRecords().filter(r => r.id.startsWith('emp:') && !rec(r.id)).length;
+  if (n && confirm(`这台设备上还有 ${n} 个人的数据没在云端。\n现在上传到随手记云端吗？\n（以后也可以在设置里点「上传本机数据」）`)) uploadLocal();
 }
 
 // ───────────────────────── UI state ─────────────────────────
@@ -452,8 +579,21 @@ function viewCmp() {
 
 // ───────────────────────── settings ─────────────────────────
 function viewSet() {
-  const acct = `<div class="card"><h3 style="margin:0 0 4px;font-size:16px">数据保存在这台设备</h3>
-        <div class="sub">数据只存在这台设备的浏览器里，不会上传到任何地方。换手机、换浏览器或清除浏览器数据就看不到了，记得定期「导出 Excel」备份。</div></div>`;
+  const nLocal = localRecords().filter(r => r.id.startsWith('emp:')).length;
+  const acct = cloud()
+    ? `<div class="card"><h3 style="margin:0 0 4px;font-size:16px">☁️ 已连接随手记云端</h3>
+        <div class="sub">数据存在随手记服务器上，用同一个 Google 账号登录的手机、iPad、电脑都能看到同一份。</div>
+        <div style="margin:10px 0"><b>${esc(cfg.name || '')}</b><div class="sub">${esc(cfg.email || '')} · ${esc(cfg.url)}</div></div>
+        <div class="row">
+          ${nLocal ? '<button class="btn ghost sm" data-act="upload">⬆️ 上传本机数据</button>' : ''}
+          <button class="btn ghost sm" data-act="disconnect">断开，回到本机</button></div></div>`
+    : `<div class="card"><h3 style="margin:0 0 4px;font-size:16px">数据保存在这台设备</h3>
+        <div class="sub">换手机、换浏览器或清除浏览器数据就看不到了，记得定期「导出 Excel」备份。</div>
+        <h3 style="margin:14px 0 6px;font-size:15px">☁️ 连接随手记云端</h3>
+        <div class="sub" style="margin-bottom:8px">连接后数据存到随手记服务器，多台设备看到同一份。只存奖金数据，碰不到你的笔记。</div>
+        <div class="frow"><label for="cl-url">服务器</label><input class="inp" id="cl-url" value="${esc(lsGet(SERVER_KEY, ''))}" placeholder="随手记服务器地址 https://…" inputmode="url" autocapitalize="off" autocomplete="off" style="border:0;box-shadow:none;text-align:right;padding:6px 8px"></div>
+        <div id="gbtn" style="display:flex;justify-content:center;min-height:44px"></div>
+        <div id="cl-note" class="sub" style="text-align:center;margin-top:4px"></div></div>`;
   return `
   <div class="card"><h3 style="margin:0 0 8px;font-size:16px">Excel</h3>
     <div class="row">
@@ -467,7 +607,7 @@ function viewSet() {
     <div class="row">
       <button class="btn ghost sm" data-act="add-person">＋ 添加人员</button>
       ${people().length ? '' : '<button class="btn ghost sm" data-act="sample">载入示例数据</button>'}
-      ${people().length ? '<button class="btn danger sm" data-act="wipe">清空这台设备上的数据</button>' : ''}
+      ${people().length ? `<button class="btn danger sm" data-act="wipe">${cloud() ? '清空云端账本' : '清空这台设备上的数据'}</button>` : ''}
     </div>
     <div class="sub" style="margin-top:8px">右上角 👁 可以把金额和银行账号都遮住，给别人看屏幕时用。</div>
   </div>
@@ -485,10 +625,13 @@ function bind() {
   $$('[data-act="export"]', m).forEach(b => b.onclick = exportXlsx);
   $$('[data-act="sample"]', m).forEach(b => b.onclick = () => { loadSample(); toast('已载入示例数据，可以随便改，不要的话在设置里清空'); });
   const wp = $('[data-act="wipe"]', m); if (wp) wp.onclick = () => {
-    if (!confirm('清空这台设备上的所有人员和奖金记录？\n建议先导出 Excel 备份。')) return;
+    if (!confirm(cloud() ? '清空随手记云端账本里的所有人员和奖金记录？所有设备都会看不到。\n建议先导出 Excel 备份。' : '清空这台设备上的所有人员和奖金记录？\n建议先导出 Excel 备份。')) return;
     for (const id of allIds()) if (rec(id)) put(id, rec(id), true);
     render(); toast('已清空');
   };
+  const up = $('[data-act="upload"]', m); if (up) up.onclick = () => { uploadLocal(); };
+  const dc = $('[data-act="disconnect"]', m); if (dc) dc.onclick = () => { if (confirm('断开随手记云端？\n云端的数据不会删除，这台设备会回到本机数据。')) disconnect('已断开，现在用的是这台设备上的数据'); };
+  const cu = $('#cl-url', m); if (cu) { cu.onchange = renderGoogleBtn; renderGoogleBtn(); }
 }
 document.body.insertAdjacentHTML('beforeend', '<input type="file" id="imp-file" accept=".xlsx,.xls,.csv" class="hidden">');
 $('#imp-file').onchange = e => { const f = e.target.files[0]; if (f) importXlsx(f); e.target.value = ''; };
