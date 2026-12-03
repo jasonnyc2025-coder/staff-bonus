@@ -164,7 +164,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
 const todayIso = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 const THIS_YEAR = new Date().getFullYear();
-const APP_VERSION = '18 · 2026-12-03';   // also bump CACHE in sw.js
+const APP_VERSION = '19 · 2026-12-03';   // also bump CACHE in sw.js
 let toastT;
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function lsGet(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } }
@@ -383,10 +383,11 @@ async function start() {
 }
 
 // ───────────────────────── Handy Note cloud ─────────────────────────
+let lastCloudMsg = '';   // why the last connect attempt failed; shown under the Google button
 function disconnect(msg) {
   stopSync(); cfg = null; saveCfg();
   try { google.accounts.id.disableAutoSelect(); } catch {}
-  if (msg) toast(msg, 5000);
+  if (msg) { toast(msg, 5000); lastCloudMsg = msg; }
   start();
 }
 function loadGSI() {
@@ -412,7 +413,7 @@ async function renderGoogleBtn() {
     await loadGSI(); if (!window.google) throw new Error('Google 登录加载失败，请检查网络');
     google.accounts.id.initialize({ client_id: googleClientId, callback: resp => onGoogle(resp, url), auto_select: false });
     google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', width: 260, locale: 'zh-CN', text: 'signin_with' });
-    note.textContent = '用你登录随手记的那个 Google 账号';
+    note.innerHTML = lastCloudMsg ? `<span style="color:var(--bad)">⚠️ 上次连接没成功：${esc(lastCloudMsg)}</span>` : '用你登录随手记的那个 Google 账号';
   } catch (e) { note.textContent = '⚠️ ' + e.message; }
 }
 async function onGoogle(resp, url) {
@@ -421,10 +422,10 @@ async function onGoogle(resp, url) {
     const r = await fetch(url + '/api/auth/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_token: resp.credential }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(r.status === 403 ? '这个 Google 账号不能登录随手记' : (j.error || '登录失败'));
-    cfg = { url, token: j.token, name: j.name, email: j.email, picture: j.picture }; saveCfg();
+    lastCloudMsg = ''; cfg = { url, token: j.token, name: j.name, email: j.email, picture: j.picture }; saveCfg();
     lsSet('staffbonus.uploadAsked', false);
     await start();
-    if (cloud()) toast('已连接随手记云端');
+    if (cloud()) { lastCloudMsg = ''; toast('已连接随手记云端'); }
   } catch (e) { if (note) note.textContent = '❌ ' + e.message; }
 }
 // records typed into local mode on this device
