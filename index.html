@@ -164,7 +164,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
 const todayIso = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 const THIS_YEAR = new Date().getFullYear();
-const APP_VERSION = '17 · 2026-12-03';   // also bump CACHE in sw.js
+const APP_VERSION = '18 · 2026-12-03';   // also bump CACHE in sw.js
 let toastT;
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function lsGet(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } }
@@ -600,7 +600,6 @@ function viewSet() {
       <button class="btn ghost" data-act="import">⬆️ 导入 Excel</button>
       <button class="btn ghost" data-act="export">⬇️ 导出 Excel</button>
     </div>
-    <div class="sub" style="margin-top:8px">可以直接导入你现在的表：公司一块一块，每块第一行写公司名和「2024年额外奖金」「发放日期」这样的表头，下面每人一行（序号、姓名、银行账号、金额、日期），不发的写 x。导出的格式也一样。同一公司里同名的人会更新，不会重复。</div>
   </div>
   ${acct}
   <div class="card"><h3 style="margin:0 0 8px;font-size:16px">其他</h3>
