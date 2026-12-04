@@ -124,7 +124,7 @@ table.t tr.tot td{font-weight:700;background:#f4f9ef}
 .frow{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border-radius:12px;padding:4px 6px 4px 14px;margin-bottom:8px;min-height:50px}
 .frow label{font-size:15px;color:var(--ink);flex:none}
 .frow #b-amt{width:160px;border:0;box-shadow:none;font-size:18px;font-weight:600;padding:6px 8px}
-.frow #b-date{width:140px;padding:7px 8px}
+.frow #b-date{width:150px;padding:7px 8px;text-align:right}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 .acctbox{display:flex;align-items:center;gap:8px;background:#fff;border-radius:10px;padding:10px 12px;margin:10px 0 12px}
 .note-warn{background:#fff7e6;color:#8a5a00;border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:10px}
@@ -170,7 +170,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
 const todayIso = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 const THIS_YEAR = new Date().getFullYear();
-const APP_VERSION = '29 · 2026-12-04';   // also bump CACHE in sw.js
+const APP_VERSION = '30 · 2026-12-04';   // also bump CACHE in sw.js
 let toastT;
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function lsGet(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } }
@@ -702,7 +702,8 @@ function editBonus(pid, y) {
     </div>
     <div class="frow" id="f-amt"><label for="b-amt">金额 ฿</label><input class="inp num" id="b-amt" inputmode="decimal" value="${r.amount != null ? fmt(r.amount) : ''}" placeholder="0"></div>
     <div class="frow" id="f-date" style="flex-wrap:wrap;row-gap:6px"><label for="b-date">发放日期</label>
-      <div class="row" style="flex-wrap:nowrap;gap:6px;margin-left:auto"><input class="inp" id="b-date" type="date" value="${esc(r.date || '')}"><button class="btn ghost sm" id="b-today">今天</button><button class="btn ghost sm" id="b-nodate">不填</button></div></div>
+      <div class="row" style="flex-wrap:nowrap;gap:6px;margin-left:auto"><input class="inp" id="b-date" type="text" inputmode="text" autocomplete="off" placeholder="不填 / 粘贴日期" value="${esc(r.date || '')}"><button class="btn ghost sm" id="b-pick" aria-label="选日期">📅</button><button class="btn ghost sm" id="b-today">今天</button>
+        <input type="date" id="b-date-pick" tabindex="-1" aria-hidden="true" style="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px"></div></div>
     ${r.dateText && !r.date ? `<div class="sub" style="margin:-6px 0 10px;text-align:right">原来写的是：${esc(r.dateText)}</div>` : ''}
     <div class="frow"><label for="b-note">备注</label><input class="inp" id="b-note" value="${esc(r.note || '')}" placeholder="可不填" style="border:0;box-shadow:none;text-align:right;padding:6px 8px"></div>
     <div class="row"><button class="btn grow" id="b-save" style="padding:12px">保存</button></div>
@@ -716,7 +717,12 @@ function editBonus(pid, y) {
     $$('button', seg).forEach(b => b.onclick = () => setSt(b.dataset.s));
     setSt(st);
     $('#b-today', root).onclick = () => { $('#b-date', root).value = todayIso(); };
-    $('#b-nodate', root).onclick = () => { $('#b-date', root).value = ''; };
+    // typed or pasted dates ("2023/2/8", "8/2/2023", "2023年2月8日", "Feb 8, 2023") are tidied to 2023-02-08
+    const dIn = $('#b-date', root), pick = $('#b-date-pick', root);
+    const readDate = () => { const v = dIn.value.trim(); if (!v) return { date: '' }; const pd = parseLooseDate(v, null); return pd && !pd.guessed ? { date: pd.date } : { bad: true }; };
+    dIn.onblur = () => { const d = readDate(); if (d.date) dIn.value = d.date; };
+    $('#b-pick', root).onclick = () => { pick.value = readDate().date || ''; try { pick.showPicker(); } catch { pick.focus(); pick.click(); } };
+    pick.onchange = () => { if (pick.value) dIn.value = pick.value; };
     const amtIn = $('#b-amt', root);
     amtIn.onblur = () => { const n = num(amtIn.value); if (n != null) amtIn.value = fmt(n); };
     amtIn.onfocus = () => { const n = num(amtIn.value); if (n != null) amtIn.value = String(n); };
@@ -725,7 +731,9 @@ function editBonus(pid, y) {
     $('#b-person', root).onclick = () => editPerson(pid);
     const cl = $('#b-clear', root); if (cl) cl.onclick = () => { if (!confirm(`清除 ${p.name} ${y} 年的记录？`)) return; put(`yr:${pid}:${y}`, r, true); closeSheet(); render(); };
     $('#b-save', root).onclick = () => {
-      const amount = num($('#b-amt', root).value), date = $('#b-date', root).value, note = $('#b-note', root).value.trim();
+      const amount = num($('#b-amt', root).value), note = $('#b-note', root).value.trim();
+      const rd = readDate(); if (st === 'paid' && rd.bad) { toast('日期看不懂，请写成 2023-02-08 这样，要有年份'); dIn.focus(); return; }
+      const date = rd.date || '';
       let d;
       if (st === 'none') d = { none: true, note };
       else if (st === 'paid') d = date ? { amount, date, note } : { amount, paid: true, note };   // old records may have no date
