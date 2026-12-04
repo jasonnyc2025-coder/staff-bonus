@@ -165,7 +165,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
 const todayIso = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 const THIS_YEAR = new Date().getFullYear();
-const APP_VERSION = '24 · 2026-12-04';   // also bump CACHE in sw.js
+const APP_VERSION = '25 · 2026-12-04';   // also bump CACHE in sw.js
 let toastT;
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function lsGet(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } }
@@ -182,7 +182,7 @@ const LOCAL_USER = { name: '这台设备', email: 'local@device' };
 // controlled by Google sign-in + Firestore rules. null = cloud sync not set up yet.
 const FIREBASE_CONFIG = {
   apiKey: 'AIzaSyCcCE3BgV7a6rze1IHPeyXic74heB7gOT8',
-  authDomain: 'staff-bonus.firebaseapp.com',
+  authDomain: /\.(web\.app|firebaseapp\.com)$/.test(location.hostname) ? location.hostname : 'staff-bonus.firebaseapp.com',
   projectId: 'staff-bonus',
   storageBucket: 'staff-bonus.firebasestorage.app',
   messagingSenderId: '478232642770',
@@ -541,8 +541,46 @@ function sumOf(list, y) {
   }
   return o;
 }
+// ───────────────────────── moved to its own address ─────────────────────────
+// The app now lives at NEW_HOME, an address of its own, so other pages on
+// jasonnyc2025-coder.github.io can't read its sign-in or cached data. The copy
+// still served from GitHub Pages only helps move the data over.
+const NEW_HOME = 'https://staff-bonus.web.app/';
+const OLD_HOME = location.hostname.endsWith('github.io');
+function movedState() {
+  if (!cloud()) return 'signin';                                   // data still only on this device
+  if (Object.keys(pending).length || localRecords().some(r => !rec(r.id))) return 'syncing';
+  return 'ready';
+}
+function movedBanner() {
+  if (!OLD_HOME) return '';
+  const st = movedState();
+  const body = st === 'signin'
+    ? `第一步：点下面「设置」→「用 Google 账号登录」，把这里的数据传到云端。<div class="row" style="margin-top:8px"><button class="btn sm" data-act="to-set">去设置</button></div>`
+    : st === 'syncing'
+      ? `这里还有数据没传完。在「设置」里点「上传本机数据」，等右上角圆点变绿。`
+      : `数据都在云端了。打开新地址，用同一个 Google 账号登录就能看到。<div class="row" style="margin-top:8px">
+          <a class="btn sm" href="${NEW_HOME}" style="text-decoration:none">打开新地址</a>
+          <button class="btn danger sm" data-act="clear-old">清除这里的旧数据</button></div>`;
+  return `<div class="card" style="border:2px solid var(--acc)"><b>🏠 员工奖金搬家了</b>
+    <div style="margin:2px 0 6px">新地址：<a href="${NEW_HOME}">staff-bonus.web.app</a></div>
+    <div class="sub">${body}</div></div>`;
+}
+// once everything is in the cloud: sign out here and wipe this address's copy (storage, cache, offline files)
+async function clearOldHome() {
+  if (movedState() !== 'ready') { toast('还有数据没传到云端，先别清除'); return; }
+  if (!confirm('清除这个旧地址上的数据？\n云端的数据不受影响，新地址照常用。')) return;
+  stopSync();
+  try { if (fb && fb.auth.currentUser) await fb.authM.signOut(fb.auth); } catch {}
+  try { Object.keys(localStorage).filter(k => k.startsWith('staffbonus.')).forEach(k => localStorage.removeItem(k)); } catch {}
+  try { (await indexedDB.databases()).forEach(d => { if (/fire/i.test(d.name || '')) indexedDB.deleteDatabase(d.name); }); } catch {}
+  try { (await caches.keys()).forEach(k => caches.delete(k)); } catch {}
+  try { (await navigator.serviceWorker.getRegistrations()).forEach(r => r.unregister()); } catch {}
+  location.replace(NEW_HOME);
+}
+
 function viewYear() {
-  if (!people().length) return `<div class="card empty-st">
+  if (!people().length) return movedBanner() + `<div class="card empty-st">
     <div style="font-size:40px">💰</div><b>还没有人员</b>
     <div style="margin:6px 0 14px">可以直接导入你现在用的 Excel 表，也可以一个个添加</div>
     <div class="row" style="justify-content:center">
@@ -565,7 +603,7 @@ function viewYear() {
         <div class="st">${statusHtml(r, y)}</div></div></div>`; }).join('')}
     </div>`;
   }).join('');
-  return `
+  return movedBanner() + `
   <div class="years">
     ${[...new Set([...ys, y])].sort((a, b) => a - b).map(x => `<button class="chip ${x === y ? 'on' : ''}" data-y="${x}">${x} 年</button>`).join('')}
     <button class="chip" data-act="add-year">＋ 年份</button>
@@ -625,7 +663,7 @@ function viewSet() {
         <button class="btn" data-act="google" style="width:100%;padding:12px">用 Google 账号登录</button>
         <div id="cl-note" class="sub" style="text-align:center;margin-top:6px">${lastCloudMsg ? `<span style="color:var(--bad)">⚠️ ${esc(lastCloudMsg)}</span>` : ''}</div>`
         : '<div class="sub">云端同步还没设置好。</div>'}</div>`;
-  return `
+  return movedBanner() + `
   <div class="card"><h3 style="margin:0 0 8px;font-size:16px">字体大小</h3>
     <div class="seg" style="grid-template-columns:repeat(4,1fr);margin:0">
       ${FONT_SIZES.map(([n, v]) => `<button data-font="${v}" class="${v === fontScale ? 'on' : ''}" style="font-size:${Math.round(15 * v)}px">${n}</button>`).join('')}
@@ -665,6 +703,8 @@ function bind() {
   const up = $('[data-act="upload"]', m); if (up) up.onclick = () => { uploadLocal(); };
   const dc = $('[data-act="disconnect"]', m); if (dc) dc.onclick = () => { if (confirm('退出 Google 登录？\n云端的数据不会删除，这台设备会回到本机数据。')) disconnect('已退出，现在用的是这台设备上的数据'); };
   const gb = $('[data-act="google"]', m); if (gb) gb.onclick = connectGoogle;
+  const ts = $('[data-act="to-set"]', m); if (ts) ts.onclick = () => $('#tabs button[data-tab="set"]').click();
+  const co = $('[data-act="clear-old"]', m); if (co) co.onclick = clearOldHome;
 }
 document.body.insertAdjacentHTML('beforeend', '<input type="file" id="imp-file" accept=".xlsx,.xls,.csv" class="hidden">');
 $('#imp-file').onchange = e => { const f = e.target.files[0]; if (f) importXlsx(f); e.target.value = ''; };

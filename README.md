@@ -33,9 +33,12 @@ service cloud.firestore {
 - 右上角 👁 一键遮住金额和账号
 
 ## 使用
-- 地址：https://jasonnyc2025-coder.github.io/staff-bonus/
+- 地址：https://staff-bonus.web.app/ （Firebase Hosting，独立网址）
+- 旧地址 https://jasonnyc2025-coder.github.io/staff-bonus/ 只用来把旧数据搬到云端；搬完后关掉这个仓库的 GitHub Pages
 - 手机浏览器打开后「添加到主屏幕」当 App 用
 - 只用本机时：换设备或清除浏览器数据会丢失，请定期「设置 → 导出 Excel」备份
 
 ## 发布
+推到 `main` 后，GitHub Actions（`.github/workflows/firebase-hosting.yml`）自动发布到 Firebase Hosting；需要仓库机密 `FIREBASE_SERVICE_ACCOUNT`（staff-bonus 项目里有「Firebase Hosting Admin」角色的服务账号 JSON 密钥）。
+
 修改后把 `sw.js` 里的 `CACHE` 版本号加 1，同时改 `index.html` 里的 `APP_VERSION`（页面底部和设置里会显示，用来确认手机上是不是新版本）。
