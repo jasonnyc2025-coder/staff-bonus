@@ -119,7 +119,7 @@ table.t tr.tot td{font-weight:700;background:#f4f9ef}
 .frow{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border-radius:12px;padding:4px 6px 4px 14px;margin-bottom:8px;min-height:50px}
 .frow label{font-size:15px;color:var(--ink);flex:none}
 .frow #b-amt{width:160px;border:0;box-shadow:none;font-size:18px;font-weight:600;padding:6px 8px}
-.frow #b-date{width:150px;padding:7px 8px}
+.frow #b-date{width:140px;padding:7px 8px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 .acctbox{display:flex;align-items:center;gap:8px;background:#fff;border-radius:10px;padding:10px 12px;margin:10px 0 12px}
 .note-warn{background:#fff7e6;color:#8a5a00;border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:10px}
@@ -165,7 +165,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
 const todayIso = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 const THIS_YEAR = new Date().getFullYear();
-const APP_VERSION = '25 · 2026-12-04';   // also bump CACHE in sw.js
+const APP_VERSION = '26 · 2026-12-04';   // also bump CACHE in sw.js
 let toastT;
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function lsGet(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } }
@@ -290,7 +290,7 @@ function companies() {
 function status(r) {
   if (!r) return 'empty';
   if (r.none) return 'none';
-  if (r.date || r.dateText) return 'paid';
+  if (r.paid || r.date || r.dateText) return 'paid';   // paid: true = paid, date not recorded
   if (r.amount != null) return 'pending';
   return 'empty';
 }
@@ -527,7 +527,7 @@ function rowsFor(y) {
 function statusHtml(r, y) {
   const s = status(r), w = dateWarn(r, y);
   const warn = w ? ` <span class="warn" title="${esc(w)}">⚠</span>` : '';
-  if (s === 'paid') return `<span class="paid">✅ ${esc(r.date || r.dateText)}</span>${warn}`;
+  if (s === 'paid') return `<span class="paid">✅ ${esc(r.date || r.dateText || '已发')}</span>${warn}`;
   if (s === 'pending') return `<span class="pending">⏳ 待发</span>`;
   if (s === 'none') return `<span class="none">不发</span>`;
   return `<span class="empty">未填</span>`;
@@ -638,7 +638,7 @@ function viewCmp() {
         ${ps.map((p, i) => `<tr><td class="sub">${i + 1}</td><td>${esc(p.name)}</td>${ys.map(y => {
           const r = bonus(p.id, y), s = status(r), w = dateWarn(r, y);
           const v = s === 'none' ? '<span class="none">x</span>' : r && r.amount != null ? `<span class="money mv">${fmt(r.amount)}</span>` : '<span class="empty">—</span>';
-          const d = s === 'paid' ? `<div class="d">${esc(r.date || r.dateText)}${w ? ' <span class="warn">⚠</span>' : ''}</div>` : s === 'pending' ? '<div class="d pending">待发</div>' : '';
+          const d = s === 'paid' ? `<div class="d">${esc(r.date || r.dateText || '已发')}${w ? ' <span class="warn">⚠</span>' : ''}</div>` : s === 'pending' ? '<div class="d pending">待发</div>' : '';
           return `<td class="c" data-pid="${p.id}" data-y="${y}">${v}${d}</td>`; }).join('')}</tr>`).join('')}
         <tr class="tot"><td></td><td>合计</td>${tot.map(t => `<td class="money mv">${fmt(t)}</td>`).join('')}</tr>
       </table></div></div>`;
@@ -734,8 +734,8 @@ function editBonus(pid, y) {
       <button data-s="paid">✅ 已发</button><button data-s="pending">⏳ 待发</button><button data-s="none">不发</button>
     </div>
     <div class="frow" id="f-amt"><label for="b-amt">金额 ฿</label><input class="inp num" id="b-amt" inputmode="decimal" value="${r.amount != null ? fmt(r.amount) : ''}" placeholder="0"></div>
-    <div class="frow" id="f-date"><label for="b-date">发放日期</label>
-      <div class="row" style="flex-wrap:nowrap;gap:6px"><input class="inp" id="b-date" type="date" value="${esc(r.date || '')}"><button class="btn ghost sm" id="b-today">今天</button></div></div>
+    <div class="frow" id="f-date" style="flex-wrap:wrap;row-gap:6px"><label for="b-date">发放日期</label>
+      <div class="row" style="flex-wrap:nowrap;gap:6px;margin-left:auto"><input class="inp" id="b-date" type="date" value="${esc(r.date || '')}"><button class="btn ghost sm" id="b-today">今天</button><button class="btn ghost sm" id="b-nodate">不填</button></div></div>
     ${r.dateText && !r.date ? `<div class="sub" style="margin:-6px 0 10px;text-align:right">原来写的是：${esc(r.dateText)}</div>` : ''}
     <div class="frow"><label for="b-note">备注</label><input class="inp" id="b-note" value="${esc(r.note || '')}" placeholder="可不填" style="border:0;box-shadow:none;text-align:right;padding:6px 8px"></div>
     <div class="row"><button class="btn grow" id="b-save" style="padding:12px">保存</button></div>
@@ -745,10 +745,11 @@ function editBonus(pid, y) {
     const seg = $('#seg', root);
     const setSt = s => { st = s; $$('button', seg).forEach(b => b.classList.toggle('on', b.dataset.s === s));
       $('#f-amt', root).classList.toggle('hidden', s === 'none'); $('#f-date', root).classList.toggle('hidden', s !== 'paid');
-      if (s === 'paid' && !$('#b-date', root).value) $('#b-date', root).value = todayIso(); };
+    };
     $$('button', seg).forEach(b => b.onclick = () => setSt(b.dataset.s));
     setSt(st);
     $('#b-today', root).onclick = () => { $('#b-date', root).value = todayIso(); };
+    $('#b-nodate', root).onclick = () => { $('#b-date', root).value = ''; };
     const amtIn = $('#b-amt', root);
     amtIn.onblur = () => { const n = num(amtIn.value); if (n != null) amtIn.value = fmt(n); };
     amtIn.onfocus = () => { const n = num(amtIn.value); if (n != null) amtIn.value = String(n); };
@@ -760,7 +761,7 @@ function editBonus(pid, y) {
       const amount = num($('#b-amt', root).value), date = $('#b-date', root).value, note = $('#b-note', root).value.trim();
       let d;
       if (st === 'none') d = { none: true, note };
-      else if (st === 'paid') { if (!date) { toast('请选发放日期'); return; } d = { amount, date, note }; }
+      else if (st === 'paid') d = date ? { amount, date, note } : { amount, paid: true, note };   // old records may have no date
       else d = { amount, note };
       if (st !== 'none' && amount == null && !note) { toast('请填金额'); return; }
       put(`yr:${pid}:${y}`, d); closeSheet(); render(); toast('已保存');
@@ -886,7 +887,8 @@ function parseBlocks(grid) {
       const r = {};
       if (/^[x×✗✕]$/i.test(at)) r.none = true;
       else { const a = typeof (ac && ac.v) === 'number' ? ac.v : num(at); if (a != null) r.amount = a; }
-      if (!r.none && dt && !/^([x×✗✕]|待发|未发|-|—)$/i.test(dt)) {
+      if (!r.none && /^已发$/.test(dt)) r.paid = true;
+      else if (!r.none && dt && !/^([x×✗✕]|待发|未发|-|—)$/i.test(dt)) {
         if (dc.date) r.date = dc.date;
         else { const pd = parseLooseDate(dt, yc.year + 1); if (pd) { r.date = pd.date; if (pd.guessed) r.dateGuessed = true; } else r.dateText = dt; }
       }
@@ -942,7 +944,7 @@ async function exportXlsx() {
       ps.forEach((p, i) => rows.push([i + 1, p.name, [p.bank, p.account].filter(Boolean).join(' '), ...ys.flatMap(y => {
         const r = bonus(p.id, y), s = status(r);
         if (s === 'none') return ['x', 'x'];
-        return [r && r.amount != null ? r.amount : '', s === 'paid' ? (r.date || r.dateText) : s === 'pending' ? '待发' : ''];
+        return [r && r.amount != null ? r.amount : '', s === 'paid' ? (r.date || r.dateText || '已发') : s === 'pending' ? '待发' : ''];
       })]));
       rows.push(['', 'Total', '', ...ys.flatMap(y => [sumOf(ps, y).total, ''])]);
       rows.push([]);
