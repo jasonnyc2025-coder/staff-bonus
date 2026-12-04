@@ -165,7 +165,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
 const todayIso = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 const THIS_YEAR = new Date().getFullYear();
-const APP_VERSION = '21 · 2026-12-04';   // also bump CACHE in sw.js
+const APP_VERSION = '22 · 2026-12-04';   // also bump CACHE in sw.js
 let toastT;
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function lsGet(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } }
@@ -174,34 +174,46 @@ const DEFAULT_COMPANIES = ['Bergsoe Metals', 'Panyaraksa'];
 const BANKS = ['Kbank', 'SCB', 'BBL', 'KTB', 'Krungsri', 'TTB', 'GSB', 'UOB', '中国银行', '工商银行'];
 
 // ───────────────────────── storage ─────────────────────────
-// Local (this browser) by default. After signing in with Google against the
-// Handy Note server, records live there instead (server/bonus.js in Handy-Note).
-// This app never reads Handy Note's own saved login.
+// Local (this browser) by default. After 「用 Google 登录同步」 the records live in
+// Firestore at users/<your uid>/records/<record id>; the Firestore rules (README)
+// let only your own Google account read or write them.
 const LOCAL_USER = { name: '这台设备', email: 'local@device' };
-const CFG_KEY = 'staffbonus.cloud';
-const SERVER_KEY = 'staffbonus.server';   // the Handy Note server address you typed, remembered on this device only
-let cfg = lsGet(CFG_KEY, null);                 // null | { url, token, name, email, picture }
-if (cfg && !cfg.token) cfg = null;
-const cloud = () => !!(cfg && cfg.token);
-function saveCfg() { lsSet(CFG_KEY, cfg); }
+// Public web config of the staff-bonus Firebase project. Not a secret: access is
+// controlled by Google sign-in + Firestore rules. null = cloud sync not set up yet.
+const FIREBASE_CONFIG = null;
+const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.0/';
+const FB_KEY = 'staffbonus.fb';                 // { uid, email, name } once this device chose cloud sync
+let fb = null;                                   // loaded Firebase modules + instances
+let fbUser = null;                               // signed-in user while in cloud mode
+let cloudOffline = false;                        // chose cloud, but Firebase could not load (offline)
+const cloud = () => !!fbUser;
+// settings left by the old Handy Note sync
+try { ['staffbonus.cloud', 'staffbonus.server', 'staffbonus.book'].forEach(k => localStorage.removeItem(k)); } catch {}
+async function loadFirebase() {
+  if (fb) return fb;
+  const [appM, authM, fsM] = await Promise.all(['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js'].map(f => import(FB_SDK + f)));
+  const app = appM.initializeApp(FIREBASE_CONFIG);
+  let db;
+  try { db = fsM.initializeFirestore(app, { localCache: fsM.persistentLocalCache() }); }   // keeps a copy + queued writes on the device
+  catch (e) { db = fsM.getFirestore(app); }
+  fb = { authM, fsM, auth: authM.getAuth(app), db };
+  return fb;
+}
+const recCol = () => fb.fsM.collection(fb.db, 'users', fbUser.uid, 'records');
+const docId = (id) => id.replace(/\//g, '_');
 async function api(path, opt = {}) {
   if (!cloud()) return localApi(path, opt);
-  const ctl = new AbortController();
-  const tm = setTimeout(() => ctl.abort(), opt.timeout || 20000);
-  try {
-    let r;
-    try {
-      r = await fetch(cfg.url + path, {
-        method: opt.method || 'GET',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.token },
-        body: opt.body ? JSON.stringify(opt.body) : undefined, signal: ctl.signal });
-    } catch (e) { const x = new Error('连不上随手记服务器'); x.offline = true; throw x; }
-    const j = await r.json().catch(() => ({}));
-    if (r.status === 401) { const e = new Error('登录已过期，请重新登录'); e.auth = true; throw e; }
-    if (r.status === 404 && path.startsWith('/api/bonus/books')) { const e = new Error('随手记服务器还没有更新到带奖金功能的版本'); e.noBonus = true; throw e; }
-    if (!r.ok) { const e = new Error(j.error || ('服务器错误 ' + r.status)); e.status = r.status; throw e; }
-    return j;
-  } finally { clearTimeout(tm); }
+  // In cloud mode only record writes come through here; reads arrive via the live listener in pollLoop.
+  const { writeBatch, doc } = fb.fsM;
+  const now = Date.now(), list = opt.body.records;
+  for (let i = 0; i < list.length; i += 400) {
+    const batch = writeBatch(fb.db);
+    list.slice(i, i + 400).forEach(r => batch.set(doc(recCol(), docId(r.id)),
+      { id: r.id, data: JSON.parse(JSON.stringify(r.data || {})), deleted: !!r.deleted, rev: now }));
+    // Firestore applies this locally at once and sends it when online (also after an app restart)
+    batch.commit().catch(e => { console.warn('firestore write', e); setDot('err', '云端没收到：' + fbErr(e)); if (e.code === 'permission-denied') disconnect(fbErr(e)); });
+  }
+  return { accepted: list.map(r => ({ id: r.id, rev: now })), rejected: [] };
 }
 
 // A tiny record store with the same shape as the old server API, kept in this browser.
@@ -238,7 +250,7 @@ async function localApi(path, opt = {}) {
 // emp:<id>        { name, company, bank, account, note, order, active }
 // yr:<id>:<year>  { amount, date: 'YYYY-MM-DD', dateText, dateGuessed, none, note }
 let book = null, store = {}, pending = {}, rev = 0;
-const me = () => cloud() ? { name: cfg.name || cfg.email, email: cfg.email } : LOCAL_USER;
+const me = () => { const w = (cloud() || cloudOffline) && lsGet(FB_KEY, null); return w ? { name: w.name, email: w.email } : LOCAL_USER; };
 const storeKey = () => 'staffbonus.data.' + book.id + '.' + me().email;
 function persist() { lsSet(storeKey(), { store, pending, rev }); }
 function restore() { const s = lsGet(storeKey(), null); store = (s && s.store) || {}; pending = (s && s.pending) || {}; rev = (s && s.rev) || 0; }
@@ -291,11 +303,12 @@ function acctShort(p) {
 let syncOn = false, pushing = false, pollCtl = null, pushTimer = null, backoff = 0;
 const flashIds = new Set();
 function setDot(state, title) { const d = $('#sync-dot'); d.className = 'dot ' + state; d.title = title || ''; }
-function stopSync() { syncOn = false; if (pollCtl) pollCtl.abort(); }
+function stopSync() { syncOn = false; if (pollCtl) pollCtl.abort(); if (fbUnsub) { fbUnsub(); fbUnsub = null; } }
 function kickPush() { clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, 300); }
 function label(id) { const p = id.split(':'); const e = person(p[1]); return (e ? e.name : '某人') + (p[0] === 'yr' ? ` ${p[2]} 年` : ''); }
 async function pushNow() {
   if (!syncOn || pushing) return;
+  if (cloudOffline) { if (Object.keys(pending).length) setDot('busy', '离线：改动先存在这台设备，连上网后自动同步'); return; }
   const ids = Object.keys(pending); if (!ids.length) { setDot('ok', savedText()); return; }
   pushing = true; setDot('busy', '保存中…');
   try {
@@ -316,7 +329,7 @@ async function pushNow() {
     if (j.rejected.length) render();
     setDot(Object.keys(pending).length ? 'busy' : 'ok', savedText());
   } catch (e) {
-    if (e.auth) { disconnect('登录已过期，请在设置里重新连接随手记'); return; }
+    if (e.auth) { disconnect('登录已失效，请重新用 Google 登录'); return; }
     setDot('err', (cloud() ? '还没同步：' : '保存失败：') + e.message);
   } finally {
     pushing = false;
@@ -332,102 +345,104 @@ function applyRemote(records) {
   }
   return changed;
 }
-const savedText = () => cloud() ? '已同步到随手记云端' : '已保存在这台设备';
+const savedText = () => cloud() ? '已同步到云端' : cloudOffline ? '离线：显示上次同步的内容' : '已保存在这台设备';
+let fbUnsub = null;
 async function pollLoop() {
+  if (cloudOffline) { setDot('busy', savedText()); return; }
   if (!cloud()) {
     const j = await localApi(`/api/bonus/${book.id}/sync?since=${rev}`);
     const changed = applyRemote(j.records); rev = j.rev; persist(); if (changed) render();
     setDot('ok', savedText()); return;
   }
   let first = true;
-  while (syncOn && cloud()) {
-    pollCtl = new AbortController();
-    try {
-      const wait = first ? 0 : 25;
-      const r = await fetch(`${cfg.url}/api/bonus/${book.id}/sync?since=${rev}&wait=${wait}`, { headers: { Authorization: 'Bearer ' + cfg.token }, signal: pollCtl.signal });
-      if (r.status === 401) return disconnect('登录已过期，请在设置里重新连接随手记');
-      if (r.status === 403) return disconnect('你已没有这个账本的权限');
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const j = await r.json();
-      if (!j.unchanged && j.records) { const changed = applyRemote(j.records); rev = j.rev; persist(); if (changed) render(); }
-      else if (j.rev) rev = Math.max(rev, j.rev);
-      if (!Object.keys(pending).length) setDot('ok', savedText());
-      backoff = 0;
-      if (first) { first = false; offerUpload(); }
-    } catch (e) {
-      if (!syncOn) return;
-      if (e.name !== 'AbortError') { setDot('err', '离线，稍后重试'); await new Promise(r => setTimeout(r, Math.min(30000, 2000 * (++backoff)))); }
-    }
-  }
+  fbUnsub = fb.fsM.onSnapshot(recCol(), { includeMetadataChanges: false }, (snap) => {
+    const recs = snap.docChanges().map(ch => {
+      const d = ch.doc.data();
+      return { id: d.id, data: d.data, deleted: !!d.deleted || ch.type === 'removed', rev: d.rev || 0, modifiedBy: d.data && d.data.modifiedBy };
+    });
+    const changed = applyRemote(recs);
+    rev = Math.max(rev, ...recs.map(r => r.rev)); persist();
+    if (changed) render();
+    if (!Object.keys(pending).length) setDot(snap.metadata.fromCache ? 'busy' : 'ok', snap.metadata.fromCache ? '离线：改动会在连上网后同步' : savedText());
+    if (first && !snap.metadata.fromCache) { first = false; offerUpload(); }
+  }, (e) => {
+    console.warn('firestore listen', e);
+    if (e.code === 'permission-denied') disconnect('没有权限读取云端数据（请检查 Firestore 规则）');
+    else setDot('err', '云端出错：' + fbErr(e));
+  });
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && cloud() && pollCtl) pollCtl.abort(); });
 
 // ───────────────────────── start ─────────────────────────
 async function start() {
   stopSync();
-  if (cloud()) {
+  fbUser = null; cloudOffline = false;
+  book = { id: 'local', name: '员工奖金', role: 'owner' };
+  const saved = FIREBASE_CONFIG && lsGet(FB_KEY, null);
+  if (saved) {
     try {
-      const j = await api('/api/bonus/books');
-      if (!j.books.length) throw Object.assign(new Error('这个账号还没有奖金账本'), { status: 403 });
-      const savedId = lsGet('staffbonus.book', null);
-      book = j.books.find(b => b.id === savedId) || j.books[0];
-      lsSet('staffbonus.book', book.id);
+      await loadFirebase();
+      const u = await new Promise(res => { const off = fb.authM.onAuthStateChanged(fb.auth, x => { off(); res(x); }); });
+      if (u) { fbUser = u; book = { id: 'fb-' + u.uid, name: '员工奖金', role: 'owner' }; }
+      else { lsSet(FB_KEY, null); lastCloudMsg = '登录已失效，请重新用 Google 登录'; }
     } catch (e) {
-      const savedId = lsGet('staffbonus.book', null);
-      if (e.offline && savedId) { book = { id: savedId, name: '员工奖金', role: 'owner' }; toast('连不上随手记服务器，先显示上次的内容'); }
-      else { disconnect(e.message); return; }
+      // offline and the Firebase code is not cached: show the last synced copy; edits wait on this device
+      cloudOffline = true; book = { id: 'fb-' + saved.uid, name: '员工奖金', role: 'owner' };
+      toast('连不上云端，先显示上次同步的内容');
     }
-  } else book = { id: 'local', name: '员工奖金', role: 'owner' };
+  }
   restore();
-  $('#h-title').textContent = cloud() ? '员工奖金 ☁️' : '员工奖金';
+  $('#h-title').textContent = cloud() || cloudOffline ? '员工奖金 ☁️' : '员工奖金';
   render(); syncOn = true; pollLoop(); pushNow();
 }
 
-// ───────────────────────── Handy Note cloud ─────────────────────────
-let lastCloudMsg = '';   // why the last connect attempt failed; shown under the Google button
+// ───────────────────────── Firebase cloud ─────────────────────────
+let lastCloudMsg = '';   // why the last sign-in failed; shown in settings
 function disconnect(msg) {
-  stopSync(); cfg = null; saveCfg();
-  try { google.accounts.id.disableAutoSelect(); } catch {}
+  stopSync();
+  lsSet(FB_KEY, null);
+  if (fb && fb.auth.currentUser) fb.authM.signOut(fb.auth).catch(() => {});
   if (msg) { toast(msg, 5000); lastCloudMsg = msg; }
   start();
 }
-function loadGSI() {
-  return new Promise(res => {
-    if (window.google && google.accounts) return res();
-    const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client';
-    sc.onload = res; sc.onerror = res; document.head.appendChild(sc);
-  });
+function fbErr(e) {
+  const c = (e && e.code) || '';
+  if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') return '登录窗口被关掉了，再点一次';
+  if (c === 'auth/unauthorized-domain') return '这个网址还没加进 Firebase 的授权网域';
+  if (c === 'auth/network-request-failed' || c === 'unavailable') return '网络不通，请联网后再试';
+  if (c === 'permission-denied') return '没有权限（请检查 Firestore 规则）';
+  return (c ? '出错了（' + c + '）' : '出错了：' + ((e && e.message) || ''));
 }
-async function renderGoogleBtn() {
-  const note = $('#cl-note'), box = $('#gbtn'); if (!box) return;
-  let url = ($('#cl-url').value || '').trim().replace(/\/+$/, '');
-  box.innerHTML = '';
-  if (!url) { note.textContent = '先填随手记服务器的地址（随手记「云同步设置」里能看到）'; return; }
-  if (!/^https?:\/\//i.test(url)) { url = 'https://' + url; $('#cl-url').value = url; }
-  note.textContent = '正在连接随手记服务器…';
+async function connectGoogle() {
+  const say = (t) => { const n = $('#cl-note'); if (n) n.textContent = t; };
+  say('正在打开 Google 登录…');
   try {
-    let r;
-    try { r = await fetch(url + '/api/config'); } catch { throw new Error('连不上这个服务器，请检查地址'); }
-    if (!r.ok) throw new Error('连不上这个服务器，请检查地址');
-    lsSet(SERVER_KEY, url);
-    const { googleClientId } = await r.json();
-    await loadGSI(); if (!window.google) throw new Error('Google 登录加载失败，请检查网络');
-    google.accounts.id.initialize({ client_id: googleClientId, callback: resp => onGoogle(resp, url), auto_select: false });
-    google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', width: 260, locale: 'zh-CN', text: 'signin_with' });
-    note.innerHTML = lastCloudMsg ? `<span style="color:var(--bad)">⚠️ 上次连接没成功：${esc(lastCloudMsg)}</span>` : '用你登录随手记的那个 Google 账号';
-  } catch (e) { note.textContent = '⚠️ ' + e.message; }
+    await loadFirebase();
+    const { GoogleAuthProvider, signInWithPopup, signInWithRedirect } = fb.authM;
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    let cred;
+    try { cred = await signInWithPopup(fb.auth, provider); }
+    catch (e) {
+      // home-screen apps sometimes can't open the popup: go through a full-page redirect instead
+      if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment'].includes(e.code)) {
+        lsSet('staffbonus.fbRedirect', true); await signInWithRedirect(fb.auth, provider); return;
+      }
+      throw e;
+    }
+    await afterSignIn(cred.user);
+  } catch (e) { lastCloudMsg = fbErr(e); say('❌ ' + lastCloudMsg); }
 }
-async function onGoogle(resp, url) {
-  const note = $('#cl-note'); if (note) note.textContent = '登录中…';
-  try {
-    const r = await fetch(url + '/api/auth/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_token: resp.credential }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(r.status === 403 ? '这个 Google 账号不能登录随手记' : (j.error || '登录失败'));
-    lastCloudMsg = ''; cfg = { url, token: j.token, name: j.name, email: j.email, picture: j.picture }; saveCfg();
-    lsSet('staffbonus.uploadAsked', false);
-    await start();
-    if (cloud()) { lastCloudMsg = ''; toast('已连接随手记云端'); }
-  } catch (e) { if (note) note.textContent = '❌ ' + e.message; }
+async function afterSignIn(u) {
+  lsSet(FB_KEY, { uid: u.uid, email: u.email, name: u.displayName || u.email });
+  lsSet('staffbonus.uploadAsked', false); lastCloudMsg = '';
+  await start();
+  if (cloud()) toast('已用 Google 登录，数据会同步到云端');
+}
+async function finishRedirect() {
+  if (!FIREBASE_CONFIG || !lsGet('staffbonus.fbRedirect', false)) return;
+  lsSet('staffbonus.fbRedirect', false);
+  try { await loadFirebase(); const r = await fb.authM.getRedirectResult(fb.auth); if (r && r.user) await afterSignIn(r.user); }
+  catch (e) { lastCloudMsg = fbErr(e); toast(lastCloudMsg, 5000); }
 }
 // records typed into local mode on this device
 function localRecords() {
@@ -445,7 +460,7 @@ function offerUpload() {
   if (lsGet('staffbonus.uploadAsked', false)) return;
   lsSet('staffbonus.uploadAsked', true);
   const n = localRecords().filter(r => r.id.startsWith('emp:') && !rec(r.id)).length;
-  if (n && confirm(`这台设备上还有 ${n} 个人的数据没在云端。\n现在上传到随手记云端吗？\n（以后也可以在设置里点「上传本机数据」）`)) uploadLocal();
+  if (n && confirm(`这台设备上还有 ${n} 个人的数据没在云端。\n现在上传到云端吗？\n（以后也可以在设置里点「上传本机数据」）`)) uploadLocal();
 }
 
 // ───────────────────────── UI state ─────────────────────────
@@ -586,20 +601,21 @@ function viewCmp() {
 // ───────────────────────── settings ─────────────────────────
 function viewSet() {
   const nLocal = localRecords().filter(r => r.id.startsWith('emp:')).length;
-  const acct = cloud()
-    ? `<div class="card"><h3 style="margin:0 0 4px;font-size:16px">☁️ 已连接随手记云端</h3>
-        <div class="sub">数据存在随手记服务器上，用同一个 Google 账号登录的手机、iPad、电脑都能看到同一份。</div>
-        <div style="margin:10px 0"><b>${esc(cfg.name || '')}</b><div class="sub">${esc(cfg.email || '')} · ${esc(cfg.url)}</div></div>
+  const who = lsGet(FB_KEY, null);
+  const acct = (cloud() || cloudOffline) && who
+    ? `<div class="card"><h3 style="margin:0 0 4px;font-size:16px">☁️ 已用 Google 登录同步</h3>
+        <div class="sub">${cloudOffline ? '现在连不上网，显示的是上次同步的内容；改动会先存在这台设备，连上后自动同步。' : '数据存在云端，用同一个 Google 账号登录的手机、iPad、电脑都能看到同一份。只有你的账号能看到。'}</div>
+        <div style="margin:10px 0"><b>${esc(who.name || '')}</b><div class="sub">${esc(who.email || '')}</div></div>
         <div class="row">
-          ${nLocal ? '<button class="btn ghost sm" data-act="upload">⬆️ 上传本机数据</button>' : ''}
-          <button class="btn ghost sm" data-act="disconnect">断开，回到本机</button></div></div>`
+          ${nLocal && cloud() ? '<button class="btn ghost sm" data-act="upload">⬆️ 上传本机数据</button>' : ''}
+          <button class="btn ghost sm" data-act="disconnect">退出登录，回到本机</button></div></div>`
     : `<div class="card"><h3 style="margin:0 0 4px;font-size:16px">数据保存在这台设备</h3>
         <div class="sub">换手机、换浏览器或清除浏览器数据就看不到了，记得定期「导出 Excel」备份。</div>
-        <h3 style="margin:14px 0 6px;font-size:15px">☁️ 连接随手记云端</h3>
-        <div class="sub" style="margin-bottom:8px">连接后数据存到随手记服务器，多台设备看到同一份。只存奖金数据，碰不到你的笔记。</div>
-        <div class="frow"><label for="cl-url">服务器</label><input class="inp" id="cl-url" value="${esc(lsGet(SERVER_KEY, ''))}" placeholder="随手记服务器地址 https://…" inputmode="url" autocapitalize="off" autocomplete="off" style="border:0;box-shadow:none;text-align:right;padding:6px 8px"></div>
-        <div id="gbtn" style="display:flex;justify-content:center;min-height:44px"></div>
-        <div id="cl-note" class="sub" style="text-align:center;margin-top:4px"></div></div>`;
+        <h3 style="margin:14px 0 6px;font-size:15px">☁️ 用 Google 登录同步</h3>
+        ${FIREBASE_CONFIG ? `<div class="sub" style="margin-bottom:10px">登录后数据存到云端，多台设备看到同一份。只有你自己的 Google 账号能看到。</div>
+        <button class="btn" data-act="google" style="width:100%;padding:12px">用 Google 账号登录</button>
+        <div id="cl-note" class="sub" style="text-align:center;margin-top:6px">${lastCloudMsg ? `<span style="color:var(--bad)">⚠️ ${esc(lastCloudMsg)}</span>` : ''}</div>`
+        : '<div class="sub">云端同步还没设置好。</div>'}</div>`;
   return `
   <div class="card"><h3 style="margin:0 0 8px;font-size:16px">字体大小</h3>
     <div class="seg" style="grid-template-columns:repeat(4,1fr);margin:0">
@@ -633,13 +649,13 @@ function bind() {
   $$('[data-act="import"]', m).forEach(b => b.onclick = () => $('#imp-file').click());
   $$('[data-act="export"]', m).forEach(b => b.onclick = exportXlsx);
   const wp = $('[data-act="wipe"]', m); if (wp) wp.onclick = () => {
-    if (!confirm(cloud() ? '清空随手记云端账本里的所有人员和奖金记录？所有设备都会看不到。\n建议先导出 Excel 备份。' : '清空这台设备上的所有人员和奖金记录？\n建议先导出 Excel 备份。')) return;
+    if (!confirm(cloud() ? '清空云端里的所有人员和奖金记录？所有设备都会看不到。\n建议先导出 Excel 备份。' : '清空这台设备上的所有人员和奖金记录？\n建议先导出 Excel 备份。')) return;
     for (const id of allIds()) if (rec(id)) put(id, rec(id), true);
     render(); toast('已清空');
   };
   const up = $('[data-act="upload"]', m); if (up) up.onclick = () => { uploadLocal(); };
-  const dc = $('[data-act="disconnect"]', m); if (dc) dc.onclick = () => { if (confirm('断开随手记云端？\n云端的数据不会删除，这台设备会回到本机数据。')) disconnect('已断开，现在用的是这台设备上的数据'); };
-  const cu = $('#cl-url', m); if (cu) { cu.onchange = renderGoogleBtn; renderGoogleBtn(); }
+  const dc = $('[data-act="disconnect"]', m); if (dc) dc.onclick = () => { if (confirm('退出 Google 登录？\n云端的数据不会删除，这台设备会回到本机数据。')) disconnect('已退出，现在用的是这台设备上的数据'); };
+  const gb = $('[data-act="google"]', m); if (gb) gb.onclick = connectGoogle;
 }
 document.body.insertAdjacentHTML('beforeend', '<input type="file" id="imp-file" accept=".xlsx,.xls,.csv" class="hidden">');
 $('#imp-file').onchange = e => { const f = e.target.files[0]; if (f) importXlsx(f); e.target.value = ''; };
@@ -895,7 +911,7 @@ if ('serviceWorker' in navigator) {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
   }).catch(() => {});
 }
-start();
+start().then(finishRedirect);
 </script>
 </body>
 </html>

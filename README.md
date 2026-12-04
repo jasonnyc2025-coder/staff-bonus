@@ -2,10 +2,25 @@
 
 记录员工每年额外奖金发放情况的网页小工具（PWA），手机、iPad、电脑都能用。
 
-数据默认存在打开它的那台设备的浏览器里。也可以在「设置 → 连接随手记云端」填上随手记（Handy Note）服务器的地址，用 Google 登录，之后数据存在那台服务器上，多台设备看到同一份；本机数据可一键上传。GitHub 上只有程序本身。
+数据默认存在打开它的那台设备的浏览器里。也可以在「设置 → 用 Google 登录同步」登录，之后数据存在 Firebase（Cloud Firestore）里，多台设备看到同一份；第一次登录时可把本机数据一键上传。GitHub 上只有程序本身。
 
-- 服务器接口在 Handy-Note 仓库的 `server/bonus.js`（迁移 `008_bonus.sql`，服务器启动时自动执行）。服务器要更新到包含它的版本，否则会提示「随手记服务器还没有更新到带奖金功能的版本」，并继续用本机数据。
-- 本程序**不读取**随手记自己保存的登录信息，要在本程序里单独登录一次。
+### 云端同步（Firebase）
+- `index.html` 里的 `FIREBASE_CONFIG` 是 staff-bonus 这个 Firebase 项目的网页配置（公开信息，不是密码）。为 `null` 时设置里显示「云端同步还没设置好」。
+- 数据位置：`users/<你的 uid>/records/<记录 id>`，每条是 `{ id, data, deleted, rev }`。
+- Firebase 控制台需要：Authentication 开启 Google 登录；Authentication → 设置 → 授权网域里有 `jasonnyc2025-coder.github.io`；Firestore 规则只允许本人读写：
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/records/{rec} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
+```
+
+（规则里可以再加一条只允许你自己的邮箱，见 Firebase 控制台里的规则；邮箱不要写进这个公开仓库。）
 
 ## 功能
 - **奖金**：按公司分块，每人每年一笔：金额、状态（已发 / 待发 / 不发）、发放日期、备注
