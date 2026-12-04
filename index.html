@@ -106,6 +106,7 @@ table.t th:first-child,table.t td:first-child,table.t th:nth-child(2),table.t td
 table.t th{font-size:12px;color:var(--sub);font-weight:500}
 table.t td.c{cursor:pointer}
 table.t td.c .d{font-size:11px;color:var(--sub);font-weight:400}
+table.t .pt{font-weight:700;background:#f6f8fb}
 table.t tr.tot td{font-weight:700;background:#f4f9ef}
 .empty-st{text-align:center;color:var(--sub);padding:30px 10px}
 
@@ -170,7 +171,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
 const todayIso = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 const THIS_YEAR = new Date().getFullYear();
-const APP_VERSION = '30 · 2026-12-04';   // also bump CACHE in sw.js
+const APP_VERSION = '31 · 2026-12-04';   // also bump CACHE in sw.js
 let toastT;
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function lsGet(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } }
@@ -592,6 +593,8 @@ function viewYear() {
 }
 
 // ───────────────────────── compare view ─────────────────────────
+// a person's bonuses over the given years, "不发" years count as 0
+const personTotal = (pid, ys) => ys.reduce((a, y) => { const r = bonus(pid, y); return a + (r && !r.none && r.amount ? r.amount : 0); }, 0);
 function viewCmp() {
   const ys = allYears();
   if (!ys.length) return '<div class="card empty-st">填了奖金以后，这里会把每个人历年的奖金并排列出来</div>';
@@ -603,13 +606,13 @@ function viewCmp() {
     return `<div class="card" style="padding:0;overflow:hidden">
       <div class="co-h"><b>${esc(c)}</b><span class="sub">${ps.length} 人</span></div>
       <div class="tscroll"><table class="t">
-        <tr><th>#</th><th>姓名</th>${ys.map(y => `<th>${y} 年</th>`).join('')}</tr>
+        <tr><th>#</th><th>姓名</th>${ys.map(y => `<th>${y} 年</th>`).join('')}<th class="pt">总额</th></tr>
         ${ps.map((p, i) => `<tr><td class="sub">${i + 1}</td><td>${esc(p.name)}</td>${ys.map(y => {
           const r = bonus(p.id, y), s = status(r), w = dateWarn(r, y);
           const v = s === 'none' ? '<span class="none">x</span>' : r && r.amount != null ? `<span class="money mv">${fmt(r.amount)}</span>` : '<span class="empty">—</span>';
           const d = s === 'paid' ? `<div class="d">${esc(r.date || r.dateText || '已发')}${w ? ' <span class="warn">⚠</span>' : ''}</div>` : s === 'pending' ? '<div class="d pending">待发</div>' : '';
-          return `<td class="c" data-pid="${p.id}" data-y="${y}">${v}${d}</td>`; }).join('')}</tr>`).join('')}
-        <tr class="tot"><td></td><td>合计</td>${tot.map(t => `<td class="money mv">${fmt(t)}</td>`).join('')}</tr>
+          return `<td class="c" data-pid="${p.id}" data-y="${y}">${v}${d}</td>`; }).join('')}<td class="pt money mv">${fmt(personTotal(p.id, ys))}</td></tr>`).join('')}
+        <tr class="tot"><td></td><td>合计</td>${tot.map(t => `<td class="money mv">${fmt(t)}</td>`).join('')}<td class="pt money mv">${fmt(tot.reduce((a, b) => a + b, 0))}</td></tr>
       </table></div></div>`;
   }).join('') + '<div class="sub" style="text-align:center">点金额可以修改</div>';
 }
