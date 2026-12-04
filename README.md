@@ -34,7 +34,6 @@ service cloud.firestore {
 
 ## 使用
 - 地址：https://staff-bonus.web.app/ （Firebase Hosting，独立网址）
-- 旧地址 https://jasonnyc2025-coder.github.io/staff-bonus/ 只用来把旧数据搬到云端；搬完后关掉这个仓库的 GitHub Pages
 - 手机浏览器打开后「添加到主屏幕」当 App 用
 - 只用本机时：换设备或清除浏览器数据会丢失，请定期「设置 → 导出 Excel」备份
 
