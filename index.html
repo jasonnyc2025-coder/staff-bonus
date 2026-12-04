@@ -165,7 +165,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
 const todayIso = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 const THIS_YEAR = new Date().getFullYear();
-const APP_VERSION = '22 · 2026-12-04';   // also bump CACHE in sw.js
+const APP_VERSION = '23 · 2026-12-04';   // also bump CACHE in sw.js
 let toastT;
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function lsGet(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } }
@@ -180,7 +180,14 @@ const BANKS = ['Kbank', 'SCB', 'BBL', 'KTB', 'Krungsri', 'TTB', 'GSB', 'UOB', '�
 const LOCAL_USER = { name: '这台设备', email: 'local@device' };
 // Public web config of the staff-bonus Firebase project. Not a secret: access is
 // controlled by Google sign-in + Firestore rules. null = cloud sync not set up yet.
-const FIREBASE_CONFIG = null;
+const FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyCcCE3BgV7a6rze1IHPeyXic74heB7gOT8',
+  authDomain: 'staff-bonus.firebaseapp.com',
+  projectId: 'staff-bonus',
+  storageBucket: 'staff-bonus.firebasestorage.app',
+  messagingSenderId: '478232642770',
+  appId: '1:478232642770:web:44bfac3c667f5414b1d90b',
+};
 const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.0/';
 const FB_KEY = 'staffbonus.fb';                 // { uid, email, name } once this device chose cloud sync
 let fb = null;                                   // loaded Firebase modules + instances
