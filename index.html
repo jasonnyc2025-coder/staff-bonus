@@ -165,7 +165,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
 const todayIso = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 const THIS_YEAR = new Date().getFullYear();
-const APP_VERSION = '23 · 2026-12-04';   // also bump CACHE in sw.js
+const APP_VERSION = '24 · 2026-12-04';   // also bump CACHE in sw.js
 let toastT;
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function lsGet(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } }
@@ -264,7 +264,9 @@ function restore() { const s = lsGet(storeKey(), null); store = (s && s.store) |
 function rec(id) { const p = pending[id]; if (p) return p.deleted ? null : p.data; const s = store[id]; return s && !s.deleted ? s.data : null; }
 function put(id, data, deleted = false) {
   const baseRev = pending[id] ? pending[id].baseRev : (store[id] ? store[id].rev : 0);
-  pending[id] = { data: Object.assign({}, data, { modified: Date.now(), modifiedBy: me().email }), deleted, baseRev };
+  // a deleted record keeps no content (so a removed person's bank account is really gone); no email is stored in records
+  const d = deleted ? {} : Object.assign({}, data); delete d.modifiedBy; d.modified = Date.now();
+  pending[id] = { data: d, deleted, baseRev };
   persist(); kickPush();
 }
 function allIds() { return new Set([...Object.keys(store), ...Object.keys(pending)]); }
@@ -763,7 +765,7 @@ function coDefault() { return companies()[0] || ''; }
 function loadXLSX() {
   return new Promise((res, rej) => {
     if (window.XLSX) return res(window.XLSX);
-    const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    const s = document.createElement('script'); s.src = 'vendor/xlsx.full.min.js';   // SheetJS 0.18.5, kept in this repo so no outside site's code runs here
     s.onload = () => res(window.XLSX); s.onerror = () => rej(new Error('Excel 组件加载失败，请检查网络')); document.head.appendChild(s);
   });
 }
