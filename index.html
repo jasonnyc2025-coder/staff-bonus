@@ -114,6 +114,7 @@ table.t tr.tot td{font-weight:700;background:#f4f9ef}
 .seg button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 0;font-size:15px}
 .seg button.on[data-s=paid]{background:var(--ok);border-color:var(--ok);color:#fff}
 .seg button.on[data-s=pending]{background:var(--warn);border-color:var(--warn);color:#fff}
+.seg button.on[data-font]{background:var(--pri);border-color:var(--pri);color:#fff}
 .seg button.on[data-s=none]{background:#7d8796;border-color:#7d8796;color:#fff}
 .frow{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border-radius:12px;padding:4px 6px 4px 14px;margin-bottom:8px;min-height:50px}
 .frow label{font-size:15px;color:var(--ink);flex:none}
@@ -164,7 +165,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
 const todayIso = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 const THIS_YEAR = new Date().getFullYear();
-const APP_VERSION = '20 · 2026-12-04';   // also bump CACHE in sw.js
+const APP_VERSION = '21 · 2026-12-04';   // also bump CACHE in sw.js
 let toastT;
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function lsGet(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } }
@@ -454,6 +455,11 @@ $('#tabs').addEventListener('click', e => { const b = e.target.closest('button')
 $('#btn-mask').onclick = () => { masked = !masked; lsSet('staffbonus.masked', masked); applyMask(); };
 function applyMask() { document.body.classList.toggle('masked', masked); $('#btn-mask').textContent = masked ? '🙈' : '👁'; }
 applyMask();
+// text size: the whole page is scaled, so every label, amount and button grows together
+const FONT_SIZES = [['小', 0.9], ['标准', 1], ['大', 1.15], ['特大', 1.3]];
+let fontScale = lsGet('staffbonus.font', 1);
+function applyFont() { document.documentElement.style.zoom = fontScale === 1 ? '' : String(fontScale); }
+applyFont();
 function yearList() {
   const ys = allYears();
   if (!ys.length) return [THIS_YEAR - 1];
@@ -595,6 +601,10 @@ function viewSet() {
         <div id="gbtn" style="display:flex;justify-content:center;min-height:44px"></div>
         <div id="cl-note" class="sub" style="text-align:center;margin-top:4px"></div></div>`;
   return `
+  <div class="card"><h3 style="margin:0 0 8px;font-size:16px">字体大小</h3>
+    <div class="seg" style="grid-template-columns:repeat(4,1fr);margin:0">
+      ${FONT_SIZES.map(([n, v]) => `<button data-font="${v}" class="${v === fontScale ? 'on' : ''}" style="font-size:${Math.round(15 * v)}px">${n}</button>`).join('')}
+    </div></div>
   <div class="card"><h3 style="margin:0 0 8px;font-size:16px">Excel</h3>
     <div class="row">
       <button class="btn ghost" data-act="import">⬆️ 导入 Excel</button>
@@ -615,6 +625,7 @@ function viewSet() {
 function bind() {
   const m = $('#main');
   const ay = $('[data-act="add-year"]', m); if (ay) ay.onclick = addYear;
+  $$('[data-font]', m).forEach(b => b.onclick = () => { fontScale = Number(b.dataset.font); lsSet('staffbonus.font', fontScale); applyFont(); render(); });
   $$('[data-y]', m).forEach(b => { if (b.classList.contains('chip')) b.onclick = () => { curYear = Number(b.dataset.y); lsSet('staffbonus.y', curYear); render(); }; });
   $$('.r[data-pid]', m).forEach(el => el.onclick = () => editBonus(el.dataset.pid, curYear));
   $$('td.c[data-pid]', m).forEach(el => el.onclick = () => editBonus(el.dataset.pid, Number(el.dataset.y)));
@@ -651,7 +662,7 @@ function editBonus(pid, y) {
   const w = dateWarn(r, y);
   sheet(`<button class="x" data-close>✕</button>
     <h2>${esc(p.name)}</h2><div class="sub">${esc(p.company || '')} · ${y} 年额外奖金</div>
-    ${p.account || p.bank ? `<div class="acctbox"><span>🏦</span><div class="grow"><div class="sub">${esc(p.bank || '银行账号')}</div><b class="mv" id="acct-full" style="font-variant-numeric:tabular-nums">${esc(acctShort(p))}</b></div>
+    ${p.account || p.bank ? `<div class="acctbox"><span>🏦</span><div class="grow"><div class="sub">${esc(p.bank || '银行账号')}</div><b class="mv" id="acct-full" style="font-variant-numeric:tabular-nums">${esc(p.account ? '••' + String(p.account).replace(/\s/g, '').slice(-4) : '')}</b></div>
       ${p.account ? '<button class="btn ghost sm" id="acct-show">显示</button><button class="btn ghost sm" id="acct-copy">复制</button>' : ''}</div>` : '<div style="height:10px"></div>'}
     ${w ? `<div class="note-warn">⚠ ${esc(w)}</div>` : ''}
     <div class="seg" id="seg">
