@@ -54,6 +54,9 @@ nav.tabs button.on{color:var(--pri2);font-weight:600}
 .money{font-variant-numeric:tabular-nums;white-space:nowrap}
 
 .years{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;align-items:center}
+/* year chips + totals stay under the header while the list scrolls */
+.stickytop{position:sticky;top:var(--hh,52px);z-index:15;background:var(--bg);margin:-12px -12px 0;padding:12px 12px 2px;box-shadow:0 6px 8px -8px rgba(20,30,50,.25)}
+.stickytop .years{margin-bottom:8px}
 .sum{background:#fff;border-radius:var(--radius);box-shadow:0 1px 2px rgba(20,30,50,.06);padding:14px 16px;margin-bottom:12px}
 .sum .k{font-size:13px;color:var(--sub)}
 .sum .big{font-size:26px;font-weight:700;line-height:1.2;margin:2px 0 10px}
@@ -64,8 +67,10 @@ nav.tabs button.on{color:var(--pri2);font-weight:600}
 .sum .parts .s{font-size:12px;color:var(--sub)}
 
 /* company block */
-.co{background:#fff;border-radius:var(--radius);box-shadow:0 1px 2px rgba(20,30,50,.06);margin-bottom:12px;overflow:hidden}
-.co-h{display:flex;align-items:center;gap:8px;padding:11px 14px;background:#eaf3e2;border-bottom:1px solid #d6e6c8}
+.co{background:#fff;border-radius:var(--radius);box-shadow:0 1px 2px rgba(20,30,50,.06);margin-bottom:12px}
+.co-h{display:flex;align-items:center;gap:8px;padding:11px 14px;background:#eaf3e2;border-bottom:1px solid #d6e6c8;border-radius:var(--radius) var(--radius) 0 0}
+#main > .co > .co-h{position:sticky;top:calc(var(--hh,52px) + var(--sh,0px));z-index:12}
+.co > .r:last-child{border-radius:0 0 var(--radius) var(--radius)}
 .co-h b{font-size:16px}
 .co-h .tot{margin-left:auto;font-weight:700;font-size:16px}
 .r{display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:62px;border-bottom:1px solid #c5ccd6;cursor:pointer}
@@ -165,7 +170,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
 const todayIso = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 const THIS_YEAR = new Date().getFullYear();
-const APP_VERSION = '28 · 2026-12-04';   // also bump CACHE in sw.js
+const APP_VERSION = '29 · 2026-12-04';   // also bump CACHE in sw.js
 let toastT;
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function lsGet(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } }
@@ -511,11 +516,13 @@ function addYear() {
 }
 
 function render() {
+  document.documentElement.style.setProperty('--hh', $('header').offsetHeight + 'px');
   const m = $('#main');
   if (tab === 'year') m.innerHTML = viewYear();
   else if (tab === 'cmp') m.innerHTML = viewCmp();
   else m.innerHTML = viewSet();
   bind();
+  const st = $('.stickytop', m); document.documentElement.style.setProperty('--sh', (st ? st.offsetHeight : 0) + 'px');
   if (flashIds.size) { $$('[data-flash]').forEach(el => { if (flashIds.has(el.dataset.flash)) el.classList.add('flash'); }); flashIds.clear(); }
 }
 
@@ -566,7 +573,7 @@ function viewYear() {
     </div>`;
   }).join('');
   return `
-  <div class="years">
+  <div class="stickytop"><div class="years">
     ${[...new Set([...ys, y])].sort((a, b) => a - b).map(x => `<button class="chip ${x === y ? 'on' : ''}" data-y="${x}">${x} 年</button>`).join('')}
     <button class="chip" data-act="add-year">＋ 年份</button>
   </div>
@@ -578,7 +585,7 @@ function viewYear() {
       <div><div class="s">⏳ 待发 ${s.pendN} 人</div><div class="v money mv pending">${baht(s.pend)}</div></div>
       <div><div class="s">不发 / 未填</div><div class="v">${s.noneN} / ${s.emptyN} 人</div></div>
     </div>
-  </div>
+  </div></div>
   ${blocks}
   <button class="btn ghost" data-act="add-person" style="width:100%;padding:14px;font-size:16px">＋ 添加人员</button>
   <div class="sub" style="text-align:center;margin-top:14px;font-size:12px;color:#aab2bf">版本 ${APP_VERSION}</div>`;
@@ -922,6 +929,7 @@ if ('serviceWorker' in navigator) {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
   }).catch(() => {});
 }
+window.addEventListener('resize', () => document.documentElement.style.setProperty('--hh', $('header').offsetHeight + 'px'));
 start().then(finishRedirect);
 </script>
 </body>
