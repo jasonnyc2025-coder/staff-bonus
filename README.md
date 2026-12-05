@@ -31,6 +31,7 @@ service cloud.firestore {
 - **历年对比**：每人一行，各年金额并排，每家公司带合计
 - **Excel**：直接导入现有的按公司分块的表（「2024年额外奖金」「发放日期」表头，不发写 x），导出同样格式
 - 右上角 👁 一键遮住金额和账号
+- **密码锁**（设置里开启）：4 位密码，存成加盐的 PBKDF2 哈希（记录 `cfg:lock`），随数据同步，所有用同一 Google 账号登录的设备用同一个密码；打开 App 和离开超过 1 分钟后要输入；每台设备可单独开 Face ID（WebAuthn）解锁；忘记密码 = 重新用 Google 登录后设新密码
 
 ## 使用
 - 地址：https://staff-bonus.web.app/ （Firebase Hosting，独立网址）

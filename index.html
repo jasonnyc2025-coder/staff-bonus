@@ -135,6 +135,23 @@ table.t tr.tot td{font-weight:700;background:#f4f9ef}
 
 .center{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
 .masked .mv{filter:blur(6px)}
+/* lock screen */
+#lock{position:fixed;inset:0;z-index:100;background:linear-gradient(160deg,#1f3a5f,#13263f);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px calc(20px + var(--safe-b))}
+#lock.hidden{display:none}
+#lock h2{margin:10px 0 4px;font-size:20px;font-weight:600}
+#lock .lk-sub{font-size:13px;opacity:.75;min-height:18px;text-align:center}
+#lock .dots{display:flex;gap:16px;margin:22px 0 8px}
+#lock .dots i{width:15px;height:15px;border-radius:50%;border:2px solid #fff;opacity:.9}
+#lock .dots i.f{background:#fff}
+#lock .err{color:#ffb3ab;font-size:14px;min-height:22px;margin-bottom:14px;text-align:center}
+#lock .pad{display:grid;grid-template-columns:repeat(3,72px);gap:16px}
+#lock .pad button{height:72px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:26px}
+#lock .pad button:active{background:rgba(255,255,255,.3)}
+#lock .lk-links{display:flex;gap:18px;margin-top:22px}
+#lock .lk-links button{border:0;background:none;color:#cfe0f5;font-size:15px;padding:6px}
+.shake{animation:shake .35s}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+body.lock-hide #main,body.lock-hide #sheet-root{visibility:hidden}
 </style>
 </head>
 <body>
@@ -145,6 +162,7 @@ table.t tr.tot td{font-weight:700;background:#f4f9ef}
     <h1 id="h-title">员工奖金</h1>
     <span class="dot" id="sync-dot" title=""></span>
     <button class="hbtn" id="btn-mask" title="隐藏金额和账号">👁</button>
+    <button class="hbtn hidden" id="btn-lock" title="锁定">🔒</button>
   </header>
   <main id="main"></main>
   <nav class="tabs" id="tabs">
@@ -154,6 +172,15 @@ table.t tr.tot td{font-weight:700;background:#f4f9ef}
   </nav>
 </div>
 
+<div id="lock" class="hidden">
+  <img src="icon-192.png" width="56" height="56" alt="" style="border-radius:12px">
+  <h2 id="lk-title">输入密码</h2>
+  <div class="lk-sub" id="lk-sub"></div>
+  <div class="dots" id="lk-dots"></div>
+  <div class="err" id="lk-err"></div>
+  <div class="pad" id="lk-pad"></div>
+  <div class="lk-links"><button id="lk-face" class="hidden">用 Face ID 解锁</button><button id="lk-cancel" class="hidden">取消</button><button id="lk-forgot">忘记密码</button></div>
+</div>
 <div id="toast"></div>
 <div id="sheet-root"></div>
 
@@ -171,7 +198,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
 const todayIso = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 const THIS_YEAR = new Date().getFullYear();
-const APP_VERSION = '31 · 2026-12-04';   // also bump CACHE in sw.js
+const APP_VERSION = '32 · 2026-12-05';   // also bump CACHE in sw.js
 let toastT;
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function lsGet(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } }
@@ -452,6 +479,7 @@ async function afterSignIn(u) {
   lsSet('staffbonus.uploadAsked', false); lastCloudMsg = '';
   await start();
   if (cloud()) toast('已用 Google 登录，数据会同步到云端');
+  afterResetSignIn();
 }
 async function finishRedirect() {
   if (!FIREBASE_CONFIG || !lsGet('staffbonus.fbRedirect', false)) return;
@@ -465,7 +493,7 @@ function localRecords() {
   return Object.values(db.records).filter(r => !r.deleted && r.data);
 }
 function uploadLocal() {
-  const list = localRecords().filter(r => !rec(r.id));
+  const list = localRecords().filter(r => !rec(r.id) && !r.id.startsWith('cfg:'));
   if (!list.length) { toast('没有需要上传的内容（云端已经都有了）'); return 0; }
   list.forEach(r => { const d = Object.assign({}, r.data); delete d.modified; delete d.modifiedBy; put(r.id, d); });
   render(); toast(`正在上传 ${list.filter(r => r.id.startsWith('emp:')).length} 人的数据…`);
@@ -516,6 +544,130 @@ function addYear() {
   });
 }
 
+// ───────────────────────── PIN lock ─────────────────────────
+// The 4-digit PIN lives in the record 'cfg:lock' as a salted PBKDF2 hash, so it
+// syncs with the rest of the data: every device signed in with the same Google
+// account asks for the same PIN. Face ID is per device (WebAuthn, platform
+// authenticator) and only unlocks this screen. The app locks when opened and
+// after it has been in the background for more than LOCK_AFTER_MS.
+const LOCK_ID = 'cfg:lock', LOCK_AFTER_MS = 60 * 1000, PIN_LEN = 4;
+const FACE_KEY = 'staffbonus.faceid';                // { id } credential of this device, or null
+const RESET_KEY = 'staffbonus.pinReset';             // set by 忘记密码 until a fresh Google sign-in
+let unlocked = false, hiddenAt = 0, lockMode = null, pinBuf = '', pinFirst = '', lockDone = null;
+const lockRec = () => rec(LOCK_ID);
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = (t) => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+async function pinHash(pin, salt, iter) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+  return b64(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: unb64(salt), iterations: iter }, key, 256));
+}
+async function pinCheck(pin) { const L = lockRec(); return !!L && (await pinHash(pin, L.salt, L.iter)) === L.hash; }
+async function pinSave(pin) {
+  const salt = b64(crypto.getRandomValues(new Uint8Array(16))), iter = 150000;
+  put(LOCK_ID, { salt, iter, hash: await pinHash(pin, salt, iter) });
+}
+function lockUI(title, sub) {
+  pinBuf = ''; $('#lk-title').textContent = title; $('#lk-sub').textContent = sub || ''; $('#lk-err').textContent = '';
+  drawDots();
+  const enter = lockMode === 'unlock';
+  $('#lk-face').classList.toggle('hidden', !(enter && lsGet(FACE_KEY, null)));
+  $('#lk-forgot').classList.toggle('hidden', !enter);
+  $('#lk-cancel').classList.toggle('hidden', enter);
+  $('#lock').classList.remove('hidden'); document.body.classList.add('lock-hide');
+}
+function lockHide() { $('#lock').classList.add('hidden'); document.body.classList.remove('lock-hide'); }
+function drawDots() { $('#lk-dots').innerHTML = Array.from({ length: PIN_LEN }, (_, i) => `<i class="${i < pinBuf.length ? 'f' : ''}"></i>`).join(''); }
+function lockErr(t) { $('#lk-err').textContent = t; const d = $('#lk-dots'); d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake'); pinBuf = ''; drawDots(); }
+(function buildPad() {
+  $('#lk-pad').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map(k => `<button ${k ? '' : 'style="visibility:hidden"'} data-k="${k}">${k}</button>`).join('');
+  $('#lk-pad').onclick = (e) => { const b = e.target.closest('button'); if (b) pinKey(b.dataset.k); };
+  document.addEventListener('keydown', (e) => { if (!$('#lock').classList.contains('hidden') && /^[0-9]$|^Backspace$/.test(e.key)) pinKey(e.key === 'Backspace' ? '⌫' : e.key); });
+})();
+async function pinKey(k) {
+  if (k === '⌫') { pinBuf = pinBuf.slice(0, -1); drawDots(); return; }
+  if (pinBuf.length >= PIN_LEN) return;
+  pinBuf += k; drawDots();
+  if (pinBuf.length < PIN_LEN) return;
+  const pin = pinBuf;
+  await new Promise(r => setTimeout(r, 120));
+  if (lockMode === 'unlock') { if (await pinCheck(pin)) doUnlock(); else lockErr('密码不对'); return; }
+  if (lockMode === 'verify') { if (await pinCheck(pin)) { const f = lockDone; lockDone = null; f && f(); } else lockErr('密码不对'); return; }
+  if (lockMode === 'set') {
+    if (!pinFirst) { pinFirst = pin; lockUI('再输入一次', '确认新密码'); return; }
+    if (pinFirst !== pin) { pinFirst = ''; lockUI('设置 4 位密码', '两次不一样，请重新设置'); return; }
+    pinFirst = ''; await pinSave(pin); unlocked = true; lockHide(); lockMode = null;
+    const f = lockDone; lockDone = null; f && f();
+  }
+}
+function doUnlock() { unlocked = true; lockMode = null; lockHide(); }
+// show the lock screen if a PIN is set and this session is not unlocked yet
+function checkLock() {
+  const on = !!lockRec() && !lsGet(RESET_KEY, false);
+  $('#btn-lock').classList.toggle('hidden', !on);
+  if (!on) { if (lockMode === 'unlock') doUnlock(); return; }
+  if (!unlocked && lockMode !== 'unlock') { lockMode = 'unlock'; closeSheet(); lockUI('输入密码', cloud() ? '所有登录同一 Google 账号的设备用同一个密码' : ''); if (lsGet(FACE_KEY, null)) faceUnlock(true); }
+}
+function lockNow() { unlocked = false; checkLock(); }
+// set / change / turn off (from settings)
+function pinSetFlow(after) { lockMode = 'set'; pinFirst = ''; lockDone = after; lockUI('设置 4 位密码', cloud() ? '会同步到所有用同一 Google 账号登录的设备' : ''); }
+function pinVerifyFlow(title, after) { lockMode = 'verify'; lockDone = () => { lockMode = null; lockHide(); after(); }; lockUI(title, ''); }
+$('#lk-cancel').onclick = () => { lockMode = null; pinFirst = ''; lockDone = null; lockHide(); };
+$('#lk-forgot').onclick = () => {
+  if (cloud()) {
+    if (!confirm('忘记密码？\n要重新用 Google 账号登录来证明是你本人，然后设新密码。数据在云端，不会丢。')) return;
+    lsSet(RESET_KEY, true); lsSet(FACE_KEY, null); lockMode = null; lockHide(); unlocked = true;
+    disconnect('请重新用 Google 账号登录，登录后设新密码');
+    tab = 'set'; $$('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === 'set')); render();
+  } else {
+    if (!confirm('忘记密码？\n这台设备上的数据没有同步到云端，只能清空这台设备上的数据（清空后不能恢复）。\n确定清空吗？')) return;
+    for (const id of allIds()) if (rec(id)) put(id, rec(id), true);
+    lsSet(FACE_KEY, null); doUnlock(); render(); toast('已清空，密码也一起去掉了');
+  }
+};
+// after 忘记密码 → Google sign-in again: ask for a new PIN (identity proven by Google)
+function afterResetSignIn() {
+  if (!lsGet(RESET_KEY, false) || !cloud()) return;
+  lsSet(RESET_KEY, false); unlocked = true;
+  pinSetFlow(() => toast('新密码设好了 ✅ 其他设备下次打开要输入新密码'));
+}
+// background: hide content at once, ask again after a minute away
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); if (lockRec()) document.body.classList.add('lock-hide'); }
+  else {
+    if (lockRec() && hiddenAt && Date.now() - hiddenAt > LOCK_AFTER_MS) unlocked = false;
+    if ($('#lock').classList.contains('hidden')) document.body.classList.remove('lock-hide');
+    checkLock();
+  }
+});
+$('#btn-lock').onclick = lockNow;
+
+// Face ID / fingerprint (this device only)
+async function faceAvailable() {
+  try { return !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch { return false; }
+}
+async function faceEnable() {
+  try {
+    const cred = await navigator.credentials.create({ publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      rp: { name: '员工奖金', id: location.hostname },
+      user: { id: crypto.getRandomValues(new Uint8Array(16)), name: '员工奖金', displayName: '员工奖金' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
+      timeout: 60000 } });
+    lsSet(FACE_KEY, { id: b64(cred.rawId) }); toast('这台设备可以用 Face ID 解锁了'); render();
+  } catch (e) { toast('没有开启：' + (e.name === 'NotAllowedError' ? '已取消' : (e.message || e.name))); }
+}
+async function faceUnlock(auto) {
+  const f = lsGet(FACE_KEY, null); if (!f) return;
+  try {
+    await navigator.credentials.get({ publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: location.hostname,
+      allowCredentials: [{ type: 'public-key', id: unb64(f.id) }], userVerification: 'required', timeout: 60000 } });
+    if (lockMode === 'unlock') doUnlock();
+  } catch (e) { if (!auto) $('#lk-err').textContent = 'Face ID 没通过，请输入密码'; }
+}
+$('#lk-face').onclick = () => faceUnlock(false);
+
 function render() {
   document.documentElement.style.setProperty('--hh', $('header').offsetHeight + 'px');
   const m = $('#main');
@@ -524,6 +676,7 @@ function render() {
   else m.innerHTML = viewSet();
   bind();
   const st = $('.stickytop', m); document.documentElement.style.setProperty('--sh', (st ? st.offsetHeight : 0) + 'px');
+  checkLock();
   if (flashIds.size) { $$('[data-flash]').forEach(el => { if (flashIds.has(el.dataset.flash)) el.classList.add('flash'); }); flashIds.clear(); }
 }
 
@@ -636,6 +789,15 @@ function viewSet() {
         <div id="cl-note" class="sub" style="text-align:center;margin-top:6px">${lastCloudMsg ? `<span style="color:var(--bad)">⚠️ ${esc(lastCloudMsg)}</span>` : ''}</div>`
         : '<div class="sub">云端同步还没设置好。</div>'}</div>`;
   return `
+  <div class="card"><h3 style="margin:0 0 4px;font-size:16px">🔒 密码锁</h3>
+    ${lockRec() ? `<div class="sub">打开 App 和离开超过 1 分钟后要输入 4 位密码。${cloud() ? '所有登录同一 Google 账号的设备用同一个密码。' : ''}</div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn ghost sm" data-act="pin-change">修改密码</button>
+        <button class="btn ghost sm" data-act="pin-off">关闭密码锁</button>
+        <span id="face-slot"></span></div>`
+    : `<div class="sub">打开 App 时要输入 4 位密码，防止别人拿到你的手机直接看到工资和银行账号。${cloud() ? '会同步到所有用同一 Google 账号登录的设备。' : '建议先用 Google 登录，这样忘记密码也不会丢数据。'}</div>
+      <div class="row" style="margin-top:10px"><button class="btn sm" data-act="pin-on">设置密码</button></div>`}
+  </div>
   <div class="card"><h3 style="margin:0 0 8px;font-size:16px">字体大小</h3>
     <div class="seg" style="grid-template-columns:repeat(4,1fr);margin:0">
       ${FONT_SIZES.map(([n, v]) => `<button data-font="${v}" class="${v === fontScale ? 'on' : ''}" style="font-size:${Math.round(15 * v)}px">${n}</button>`).join('')}
@@ -660,6 +822,16 @@ function viewSet() {
 function bind() {
   const m = $('#main');
   const ay = $('[data-act="add-year"]', m); if (ay) ay.onclick = addYear;
+  const pOn = $('[data-act="pin-on"]', m); if (pOn) pOn.onclick = () => pinSetFlow(() => { toast('密码锁已开启 ✅'); render(); });
+  const pCh = $('[data-act="pin-change"]', m); if (pCh) pCh.onclick = () => pinVerifyFlow('输入现在的密码', () => pinSetFlow(() => { toast('密码已修改 ✅'); render(); }));
+  const pOff = $('[data-act="pin-off"]', m); if (pOff) pOff.onclick = () => pinVerifyFlow('输入密码来关闭', () => {
+    put(LOCK_ID, lockRec(), true); lsSet(FACE_KEY, null); unlocked = true; render(); toast('密码锁已关闭' + (cloud() ? '（所有设备）' : '')); });
+  const fs = $('#face-slot', m); if (fs) faceAvailable().then(ok => {
+    if (!ok || !$('#face-slot')) return;
+    const on = !!lsGet(FACE_KEY, null);
+    fs.innerHTML = `<button class="btn ghost sm" data-act="face">${on ? '这台设备关闭 Face ID' : '这台设备用 Face ID 解锁'}</button>`;
+    $('[data-act="face"]', fs).onclick = () => { if (on) { lsSet(FACE_KEY, null); render(); toast('这台设备不再用 Face ID'); } else faceEnable(); };
+  });
   $$('[data-font]', m).forEach(b => b.onclick = () => { fontScale = Number(b.dataset.font); lsSet('staffbonus.font', fontScale); applyFont(); render(); });
   $$('[data-y]', m).forEach(b => { if (b.classList.contains('chip')) b.onclick = () => { curYear = Number(b.dataset.y); lsSet('staffbonus.y', curYear); render(); }; });
   $$('.r[data-pid]', m).forEach(el => el.onclick = () => editBonus(el.dataset.pid, curYear));
@@ -669,7 +841,7 @@ function bind() {
   $$('[data-act="export"]', m).forEach(b => b.onclick = exportXlsx);
   const wp = $('[data-act="wipe"]', m); if (wp) wp.onclick = () => {
     if (!confirm(cloud() ? '清空云端里的所有人员和奖金记录？所有设备都会看不到。\n建议先导出 Excel 备份。' : '清空这台设备上的所有人员和奖金记录？\n建议先导出 Excel 备份。')) return;
-    for (const id of allIds()) if (rec(id)) put(id, rec(id), true);
+    for (const id of allIds()) if (rec(id) && !id.startsWith('cfg:')) put(id, rec(id), true);
     render(); toast('已清空');
   };
   const up = $('[data-act="upload"]', m); if (up) up.onclick = () => { uploadLocal(); };
