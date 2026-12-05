@@ -53,7 +53,12 @@ nav.tabs button.on{color:var(--pri2);font-weight:600}
 .num{text-align:right;font-variant-numeric:tabular-nums}
 .money{font-variant-numeric:tabular-nums;white-space:nowrap}
 
-.years{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;align-items:center}
+.years{padding:7px;margin-bottom:10px;background:#fff;border-radius:var(--radius);box-shadow:0 1px 2px rgba(20,30,50,.06)}
+.ysc{display:flex;gap:6px;overflow-x:auto;align-items:center;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 28px),transparent);padding:0 4px}
+.ysc::-webkit-scrollbar{display:none}
+.years .chip{background:#f1f4f8;border-color:transparent}
+.years .chip.on{background:var(--pri);color:#fff}
+.years .chip:last-child{margin-right:22px}
 /* year chips + totals stay under the header while the list scrolls */
 .stickytop{position:sticky;top:var(--hh,52px);z-index:15;background:var(--bg);margin:-12px -12px 0;padding:12px 12px 2px;box-shadow:0 6px 8px -8px rgba(20,30,50,.25)}
 .stickytop .years{margin-bottom:8px}
@@ -198,7 +203,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
 const todayIso = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 const THIS_YEAR = new Date().getFullYear();
-const APP_VERSION = '32 · 2026-12-05';   // also bump CACHE in sw.js
+const APP_VERSION = '33 · 2026-12-05';   // also bump CACHE in sw.js
 let toastT;
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function lsGet(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } }
@@ -676,6 +681,7 @@ function render() {
   else m.innerHTML = viewSet();
   bind();
   const st = $('.stickytop', m); document.documentElement.style.setProperty('--sh', (st ? st.offsetHeight : 0) + 'px');
+  const yon = $('.years .chip.on', m); if (yon) { const yb = yon.parentElement; yb.scrollLeft = Math.max(0, yon.offsetLeft - yb.clientWidth / 2 + yon.offsetWidth / 2); }   // keep the chosen year in view
   checkLock();
   if (flashIds.size) { $$('[data-flash]').forEach(el => { if (flashIds.has(el.dataset.flash)) el.classList.add('flash'); }); flashIds.clear(); }
 }
@@ -727,10 +733,10 @@ function viewYear() {
     </div>`;
   }).join('');
   return `
-  <div class="stickytop"><div class="years">
+  <div class="stickytop"><div class="years"><div class="ysc">
     ${[...new Set([...ys, y])].sort((a, b) => a - b).map(x => `<button class="chip ${x === y ? 'on' : ''}" data-y="${x}">${x} 年</button>`).join('')}
     <button class="chip" data-act="add-year">＋ 年份</button>
-  </div>
+  </div></div>
   <div class="sum">
     <div class="k">${y} 年额外奖金合计 · ${list.length} 人</div>
     <div class="big money mv">${baht(s.total)}</div>
