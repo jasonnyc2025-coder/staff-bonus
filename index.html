@@ -89,6 +89,8 @@ nav.tabs button.on{color:var(--pri2);font-weight:600}
 .r .rt{flex:none;text-align:right}
 .r .amt{font-weight:600;font-size:16px}
 .r .st{font-size:13px;white-space:nowrap}
+.r .mon{font-size:12px;color:var(--sub);white-space:nowrap}
+.up{color:var(--ok)} .down{color:var(--bad)}
 @media(min-width:760px){
   .r .who{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:14px}
   .r .rnote{flex-basis:100%}
@@ -172,6 +174,7 @@ body.lock-hide #main,body.lock-hide #sheet-root{visibility:hidden}
   <main id="main"></main>
   <nav class="tabs" id="tabs">
     <button data-tab="year" class="on"><b>💰</b>奖金</button>
+    <button data-tab="sal"><b>💵</b>工资</button>
     <button data-tab="cmp"><b>📊</b>历年对比</button>
     <button data-tab="set"><b>⚙️</b>设置</button>
   </nav>
@@ -203,7 +206,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
 const todayIso = () => { const d = new Date(); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
 const THIS_YEAR = new Date().getFullYear();
-const APP_VERSION = '33 · 2026-12-05';   // also bump CACHE in sw.js
+const APP_VERSION = '34 · 2026-12-05';   // also bump CACHE in sw.js
 let toastT;
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
 function lsGet(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } }
@@ -315,9 +318,24 @@ function people() {
 }
 function person(pid) { const d = rec('emp:' + pid); return d ? Object.assign({ id: pid }, d) : null; }
 function bonus(pid, y) { return rec(`yr:${pid}:${y}`); }
+// monthly salary: one record per person per year (new salary starts in January)
+function salary(pid, y) { return rec(`sal:${pid}:${y}`); }
+// the salary that applies in year y: that year's own record, else the latest earlier one
+function salaryAt(pid, y) {
+  const r = salary(pid, y); if (r && r.amount != null) return { amount: r.amount, year: y, own: true };
+  let best = null;
+  for (const id of allIds()) if (id.startsWith(`sal:${pid}:`)) {
+    const yy = +id.split(':')[2], d = rec(id);
+    if (d && d.amount != null && yy < y && (!best || yy > best.year)) best = { amount: d.amount, year: yy, own: false };
+  }
+  return best;
+}
+const bonusAmt = (pid, y) => { const r = bonus(pid, y); return r && !r.none && r.amount ? r.amount : 0; };
+// 年薪 = 月薪 × 12 + that year's bonus
+const yearPay = (pid, y) => { const sa = salaryAt(pid, y); return sa || bonusAmt(pid, y) ? (sa ? sa.amount * 12 : 0) + bonusAmt(pid, y) : null; };
 function allYears() {
   const s = new Set();
-  for (const id of allIds()) if (id.startsWith('yr:') && rec(id)) s.add(Number(id.split(':')[2]));
+  for (const id of allIds()) if ((id.startsWith('yr:') || id.startsWith('sal:')) && rec(id)) s.add(Number(id.split(':')[2]));
   return [...s].sort((a, b) => a - b);
 }
 function companies() {
@@ -677,6 +695,7 @@ function render() {
   document.documentElement.style.setProperty('--hh', $('header').offsetHeight + 'px');
   const m = $('#main');
   if (tab === 'year') m.innerHTML = viewYear();
+  else if (tab === 'sal') m.innerHTML = viewSal();
   else if (tab === 'cmp') m.innerHTML = viewCmp();
   else m.innerHTML = viewSet();
   bind();
@@ -708,6 +727,12 @@ function sumOf(list, y) {
   }
   return o;
 }
+function yearChips(y, ys) {
+  return `<div class="years"><div class="ysc">
+    ${[...new Set([...ys, y])].sort((a, b) => a - b).map(x => `<button class="chip ${x === y ? 'on' : ''}" data-y="${x}">${x} 年</button>`).join('')}
+    <button class="chip" data-act="add-year">＋ 年份</button>
+  </div></div>`;
+}
 function viewYear() {
   if (!people().length) return `<div class="card empty-st">
     <div style="font-size:40px">💰</div><b>还没有人员</b>
@@ -729,14 +754,11 @@ function viewYear() {
         <div class="no">${i + 1}</div>
         <div class="who"><div class="nm">${esc(p.name)}</div>${acctShort(p) ? `<div class="acct mv">${esc(acctShort(p))}</div>` : ''}${(() => { const n = [r && r.note, p.note].filter(Boolean).join(' · '); return n ? `<div class="rnote">📝 ${esc(n)}</div>` : ''; })()}</div>
         <div class="rt">${r && !r.none && r.amount != null ? `<div class="amt money mv">${baht(r.amount)}</div>` : ''}
-        <div class="st">${statusHtml(r, y)}</div></div></div>`; }).join('')}
+        <div class="st">${statusHtml(r, y)}</div>${(() => { const sa = salaryAt(p.id, y); return r && !r.none && r.amount && sa && sa.amount ? `<div class="mon mv">≈ ${Math.round(r.amount / sa.amount * 10) / 10} 个月工资</div>` : ''; })()}</div></div>`; }).join('')}
     </div>`;
   }).join('');
   return `
-  <div class="stickytop"><div class="years"><div class="ysc">
-    ${[...new Set([...ys, y])].sort((a, b) => a - b).map(x => `<button class="chip ${x === y ? 'on' : ''}" data-y="${x}">${x} 年</button>`).join('')}
-    <button class="chip" data-act="add-year">＋ 年份</button>
-  </div></div>
+  <div class="stickytop">${yearChips(y, ys)}
   <div class="sum">
     <div class="k">${y} 年额外奖金合计 · ${list.length} 人</div>
     <div class="big money mv">${baht(s.total)}</div>
@@ -751,14 +773,92 @@ function viewYear() {
   <div class="sub" style="text-align:center;margin-top:14px;font-size:12px;color:#aab2bf">版本 ${APP_VERSION}</div>`;
 }
 
+// ───────────────────────── salary view ─────────────────────────
+function salSum(list, y) {
+  const o = { total: 0, n: 0, own: 0, carried: 0, empty: 0, cmpNow: 0, cmpPrev: 0, yearPay: 0 };
+  for (const p of list) {
+    const sa = salaryAt(p.id, y);
+    o.yearPay += (sa ? sa.amount * 12 : 0) + bonusAmt(p.id, y);
+    if (!sa) { o.empty++; continue; }
+    o.total += sa.amount; o.n++; sa.own ? o.own++ : o.carried++;
+    const pr = salaryAt(p.id, y - 1); if (pr) { o.cmpNow += sa.amount; o.cmpPrev += pr.amount; }
+  }
+  return o;
+}
+const chg = (now, prev) => { if (prev == null || now == null) return ''; const d = now - prev; if (!d) return '<span class="sub">没变</span>';
+  return `<span class="${d > 0 ? 'up' : 'down'} money mv">${d > 0 ? '+' : '−'}${fmt(Math.abs(d))}${prev ? `（${d > 0 ? '+' : '−'}${Math.round(Math.abs(d) / prev * 1000) / 10}%）` : ''}</span>`; };
+function viewSal() {
+  if (!people().length) return '<div class="card empty-st"><div style="font-size:40px">💵</div><b>还没有人员</b><div style="margin-top:6px">先在「奖金」页添加人员或导入 Excel</div></div>';
+  const y = pickYear(), ys = yearList();
+  const list = people().filter(p => p.active !== false || salary(p.id, y) || bonus(p.id, y)), s = salSum(list, y);
+  const blocks = companies().map(c => {
+    const ps = list.filter(p => (p.company || '') === c); if (!ps.length) return '';
+    const cs = salSum(ps, y);
+    return `<div class="co">
+      <div class="co-h"><b>${esc(c || '（没填公司）')}</b><span class="sub">${ps.length} 人</span><span class="tot money mv">${baht(cs.total)}</span></div>
+      ${ps.map((p, i) => { const sa = salaryAt(p.id, y), pr = salaryAt(p.id, y - 1);
+        return `<div class="r" data-spid="${p.id}" data-flash="sal:${p.id}:${y}">
+        <div class="no">${i + 1}</div>
+        <div class="who"><div class="nm">${esc(p.name)}</div>${(() => { const n = (salary(p.id, y) || {}).note; return n ? `<div class="rnote">📝 ${esc(n)}</div>` : ''; })()}</div>
+        <div class="rt">${sa ? `<div class="amt money mv" ${sa.own ? '' : 'style="color:var(--sub);font-weight:500"'}>${baht(sa.amount)}</div>
+          <div class="st">${sa.own ? (chg(sa.amount, pr && pr.amount) || '<span class="sub">第一年</span>') : `<span class="none">沿用 ${sa.year} 年</span>`}</div>` : '<div class="st"><span class="empty">未填</span></div>'}</div></div>`; }).join('')}
+    </div>`;
+  }).join('');
+  const d = s.cmpNow - s.cmpPrev;
+  return `
+  <div class="stickytop">${yearChips(y, ys)}
+  <div class="sum">
+    <div class="k">${y} 年月薪合计 · ${s.n} 人（每月）</div>
+    <div class="big money mv">${baht(s.total)}</div>
+    <div class="parts">
+      <div><div class="s">比去年每月</div><div class="v money mv ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${s.cmpPrev ? (d >= 0 ? '+' : '−') + fmt(Math.abs(d)) : '—'}</div></div>
+      <div><div class="s">全年（含奖金）</div><div class="v money mv">${baht(s.yearPay)}</div></div>
+      <div><div class="s">已填 / 沿用 / 未填</div><div class="v">${s.own} / ${s.carried} / ${s.empty}</div></div>
+    </div>
+  </div></div>
+  ${blocks}
+  <div class="sub" style="text-align:center;margin-top:4px">新工资从 1 月开始；某年没填就沿用前一年的月薪（灰色）</div>`;
+}
+function editSalary(pid, y) {
+  const p = person(pid); if (!p) return;
+  const r = salary(pid, y) || {}, pr = salaryAt(pid, y - 1), cur = salaryAt(pid, y);
+  sheet(`<button class="x" data-close>✕</button>
+    <h2>${esc(p.name)}</h2><div class="sub">${esc(p.company || '')} · ${y} 年月薪（1 月起）</div><div style="height:12px"></div>
+    ${pr ? `<div class="note-warn" style="background:#eef2f7;color:var(--pri)">${pr.year} 年月薪：<b class="mv">${baht(pr.amount)}</b>${pr.year < y - 1 ? `（${pr.year} 年后没变）` : ''}</div>` : ''}
+    <div class="frow"><label for="s-amt">月薪 ฿</label><input class="inp num" id="s-amt" inputmode="decimal" value="${r.amount != null ? fmt(r.amount) : ''}" placeholder="${cur && !cur.own ? fmt(cur.amount) : '0'}" style="width:160px;border:0;box-shadow:none;font-size:18px;font-weight:600;padding:6px 8px"></div>
+    ${pr ? `<div class="frow"><label for="s-pct">涨幅 %</label><input class="inp num" id="s-pct" inputmode="decimal" placeholder="例如 5" style="width:120px;border:0;box-shadow:none;padding:6px 8px"></div>` : ''}
+    <div class="frow"><label for="s-note">备注</label><input class="inp" id="s-note" value="${esc(r.note || '')}" placeholder="可不填" style="border:0;box-shadow:none;text-align:right;padding:6px 8px"></div>
+    <div class="row"><button class="btn grow" id="s-save" style="padding:12px">保存</button></div>
+    ${salary(pid, y) ? '<div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn danger sm" id="s-clear">清除这一年（沿用前一年）</button></div>' : ''}`, root => {
+    const amt = $('#s-amt', root), pct = $('#s-pct', root);
+    const showPct = () => { if (!pct || !pr || !pr.amount) return; const a = num(amt.value); pct.value = a != null ? String(Math.round((a - pr.amount) / pr.amount * 1000) / 10) : ''; };
+    showPct();
+    amt.oninput = showPct;
+    amt.onblur = () => { const n = num(amt.value); if (n != null) amt.value = fmt(n); };
+    amt.onfocus = () => { const n = num(amt.value); if (n != null) amt.value = String(n); };
+    if (pct) pct.oninput = () => { const v = parseFloat(pct.value); if (Number.isFinite(v)) amt.value = fmt(Math.round(pr.amount * (1 + v / 100))); };
+    $('#s-save', root).onclick = () => {
+      const a = num(amt.value), note = $('#s-note', root).value.trim();
+      if (a == null) { toast('请填月薪'); return; }
+      put(`sal:${pid}:${y}`, { amount: a, note }); closeSheet(); render(); toast('已保存');
+    };
+    const cl = $('#s-clear', root); if (cl) cl.onclick = () => { put(`sal:${pid}:${y}`, salary(pid, y), true); closeSheet(); render(); };
+    if (r.amount == null) setTimeout(() => amt.focus(), 50);
+  });
+}
+
 // ───────────────────────── compare view ─────────────────────────
 // a person's bonuses over the given years, "不发" years count as 0
 const personTotal = (pid, ys) => ys.reduce((a, y) => { const r = bonus(pid, y); return a + (r && !r.none && r.amount ? r.amount : 0); }, 0);
+let cmpMode = lsGet('staffbonus.cmp', 'bonus');
 function viewCmp() {
   const ys = allYears();
-  if (!ys.length) return '<div class="card empty-st">填了奖金以后，这里会把每个人历年的奖金并排列出来</div>';
+  if (!ys.length) return '<div class="card empty-st">填了奖金或工资以后，这里会把每个人历年的数字并排列出来</div>';
+  const modes = [['bonus', '奖金'], ['sal', '月薪'], ['pay', '年薪']];
+  const head = `<div class="years" style="margin-bottom:12px"><div class="ysc" style="-webkit-mask-image:none;mask-image:none">${modes.map(([k, n]) => `<button class="chip ${cmpMode === k ? 'on' : ''}" data-cmp="${k}">${n}</button>`).join('')}</div></div>`;
+  if (cmpMode !== 'bonus') return head + viewCmpMoney(ys, cmpMode);
   const all = people();
-  return companies().map(c => {
+  return head + companies().map(c => {
     const ps = all.filter(p => (p.company || '') === c && (p.active !== false || ys.some(y => bonus(p.id, y))));
     if (!ps.length) return '';
     const tot = ys.map(y => sumOf(ps, y).total);
@@ -774,6 +874,29 @@ function viewCmp() {
         <tr class="tot"><td></td><td>合计</td>${tot.map(t => `<td class="money mv">${fmt(t)}</td>`).join('')}<td class="pt money mv">${fmt(tot.reduce((a, b) => a + b, 0))}</td></tr>
       </table></div></div>`;
   }).join('') + '<div class="sub" style="text-align:center">点金额可以修改</div>';
+}
+
+// 月薪 / 年薪 tables
+function viewCmpMoney(ys, mode) {
+  const all = people();
+  return companies().map(c => {
+    const ps = all.filter(p => (p.company || '') === c && (p.active !== false || ys.some(y => bonus(p.id, y) || salary(p.id, y))));
+    if (!ps.length) return '';
+    const cell = (pid, y) => mode === 'sal' ? (salaryAt(pid, y) || null) : (() => { const v = yearPay(pid, y); return v == null ? null : { amount: v, own: true }; })();
+    const tot = ys.map(y => ps.reduce((a, p) => a + ((cell(p.id, y) || {}).amount || 0), 0));
+    return `<div class="card" style="padding:0;overflow:hidden">
+      <div class="co-h"><b>${esc(c)}</b><span class="sub">${ps.length} 人 · ${mode === 'sal' ? '每月' : '月薪×12 + 奖金'}</span></div>
+      <div class="tscroll"><table class="t">
+        <tr><th>#</th><th>姓名</th>${ys.map(y => `<th>${y} 年</th>`).join('')}${mode === 'pay' ? '<th class="pt">总额</th>' : ''}</tr>
+        ${ps.map((p, i) => `<tr><td class="sub">${i + 1}</td><td>${esc(p.name)}</td>${ys.map((y, k) => {
+          const v = cell(p.id, y), prev = k ? cell(p.id, ys[k - 1]) : null;
+          if (!v) return `<td class="c" data-spid="${p.id}" data-y="${y}"><span class="empty">—</span></td>`;
+          const d = mode === 'sal' && v.own && prev && prev.amount && v.amount !== prev.amount ? `<div class="d ${v.amount > prev.amount ? 'up' : 'down'}">${v.amount > prev.amount ? '+' : '−'}${Math.round(Math.abs(v.amount - prev.amount) / prev.amount * 1000) / 10}%</div>` : mode === 'sal' && !v.own ? '<div class="d">沿用</div>' : '';
+          return `<td class="c" data-spid="${p.id}" data-y="${y}"><span class="money mv" ${v.own ? '' : 'style="color:var(--sub)"'}>${fmt(v.amount)}</span>${d}</td>`; }).join('')}
+          ${mode === 'pay' ? `<td class="pt money mv">${fmt(ys.reduce((a, y) => a + ((cell(p.id, y) || {}).amount || 0), 0))}</td>` : ''}</tr>`).join('')}
+        <tr class="tot"><td></td><td>合计</td>${tot.map(t => `<td class="money mv">${fmt(t)}</td>`).join('')}${mode === 'pay' ? `<td class="pt money mv">${fmt(tot.reduce((a, b) => a + b, 0))}</td>` : ''}</tr>
+      </table></div></div>`;
+  }).join('') + `<div class="sub" style="text-align:center">${mode === 'sal' ? '灰色 = 沿用前一年；点数字可以修改月薪' : '年薪 = 当年月薪 × 12 + 当年额外奖金'}</div>`;
 }
 
 // ───────────────────────── settings ─────────────────────────
@@ -842,6 +965,9 @@ function bind() {
   $$('[data-y]', m).forEach(b => { if (b.classList.contains('chip')) b.onclick = () => { curYear = Number(b.dataset.y); lsSet('staffbonus.y', curYear); render(); }; });
   $$('.r[data-pid]', m).forEach(el => el.onclick = () => editBonus(el.dataset.pid, curYear));
   $$('td.c[data-pid]', m).forEach(el => el.onclick = () => editBonus(el.dataset.pid, Number(el.dataset.y)));
+  $$('.r[data-spid]', m).forEach(el => el.onclick = () => editSalary(el.dataset.spid, curYear));
+  $$('td.c[data-spid]', m).forEach(el => el.onclick = () => editSalary(el.dataset.spid, Number(el.dataset.y)));
+  $$('[data-cmp]', m).forEach(b => b.onclick = () => { cmpMode = b.dataset.cmp; lsSet('staffbonus.cmp', cmpMode); render(); });
   $$('[data-act="add-person"]', m).forEach(b => b.onclick = e => { e.stopPropagation(); editPerson(null, b.dataset.co); });
   $$('[data-act="import"]', m).forEach(b => b.onclick = () => $('#imp-file').click());
   $$('[data-act="export"]', m).forEach(b => b.onclick = exportXlsx);
@@ -950,7 +1076,7 @@ function editPerson(pid, company) {
     };
     const del = $('#p-del', root); if (del) del.onclick = () => {
       if (!confirm(`删除「${p.name}」和这个人所有年份的奖金记录？\n（只是离职的话，勾选「已离职」就行，历史会保留）`)) return;
-      allYears().forEach(y => { if (bonus(pid, y)) put(`yr:${pid}:${y}`, bonus(pid, y), true); });
+      allYears().forEach(y => { if (bonus(pid, y)) put(`yr:${pid}:${y}`, bonus(pid, y), true); if (salary(pid, y)) put(`sal:${pid}:${y}`, salary(pid, y), true); });
       put('emp:' + pid, rec('emp:' + pid), true); closeSheet(); render(); toast('已删除');
     };
     if (!pid) setTimeout(() => $('#p-name', root).focus(), 50);
@@ -1011,10 +1137,12 @@ const coKey = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 function parseBlocks(grid) {
   const out = []; let cur = null;
   for (const row of grid) {
-    const yearCols = [];
-    row.forEach((c, i) => { const m = cellText(c).match(/((?:19|20)\d{2})\s*年.*奖金/); if (m) yearCols.push({ year: +m[1], amt: i }); });
-    if (yearCols.length) {
-      const first = Math.min(...yearCols.map(x => x.amt));
+    const yearCols = [], salCols = [];
+    row.forEach((c, i) => { const t = cellText(c); let m;
+      if ((m = t.match(/((?:19|20)\d{2})\s*年.*奖金/))) yearCols.push({ year: +m[1], amt: i });
+      else if ((m = t.match(/((?:19|20)\d{2})\s*年.*(月薪|工资)/))) salCols.push({ year: +m[1], amt: i }); });
+    if (yearCols.length || salCols.length) {
+      const first = Math.min(...yearCols.concat(salCols).map(x => x.amt));
       let nameCol = -1, company = '', bankCol = -1;
       for (let i = 0; i < first; i++) {
         const t = cellText(row[i]);
@@ -1024,13 +1152,14 @@ function parseBlocks(grid) {
       if (nameCol < 0) nameCol = cur ? cur.nameCol : 1;
       if (bankCol < 0) bankCol = cur && cur.bankCol >= 0 ? cur.bankCol : (nameCol + 1 < first ? nameCol + 1 : -1);
       yearCols.forEach(yc => { const nx = cellText(row[yc.amt + 1]); yc.date = /日期|date|发放/i.test(nx) || (row[yc.amt + 1] && !/奖金/.test(nx)) ? yc.amt + 1 : -1; });
-      cur = { company: company || (cur && cur.company) || '', nameCol, bankCol, yearCols };
+      cur = { company: company || (cur && cur.company) || '', nameCol, bankCol, yearCols, salCols };
       continue;
     }
     if (!cur) continue;
     const name = cellText(row[cur.nameCol]);
     if (!name || /^(total|合计|总计|小计)/i.test(name)) continue;
-    const p = { company: cur.company, name, bank: '', account: '', years: {} };
+    const p = { company: cur.company, name, bank: '', account: '', years: {}, sal: {} };
+    for (const sc of cur.salCols) { const c = row[sc.amt]; const a = typeof (c && c.v) === 'number' ? c.v : num(cellText(c)); if (a != null) p.sal[sc.year] = a; }
     if (cur.bankCol >= 0) {
       const b = cellText(row[cur.bankCol]);
       const m = b.match(/^([A-Za-z一-龥]+)[\s:：-]*([\d\s-]+)$/);
@@ -1058,16 +1187,21 @@ async function importXlsx(file) {
   try {
     const X = await loadXLSX();
     const wb = X.read(await file.arrayBuffer(), { type: 'array', cellDates: false, cellNF: true });
-    let best = null;
+    // every sheet with 「2024年额外奖金」 or 「2024年月薪」 headers counts; the same person on two sheets is merged
+    const merged = new Map(), names = [];
     for (const name of wb.SheetNames) {
-      const ps = parseBlocks(sheetGrid(X, wb.Sheets[name]));
-      const n = ps.reduce((a, p) => a + Object.keys(p.years).length, 0);
-      if (ps.length && (!best || n > best.n)) best = { name, ps, n };
+      const ps = parseBlocks(sheetGrid(X, wb.Sheets[name])).filter(p => Object.keys(p.years).length || Object.keys(p.sal).length);
+      if (!ps.length) continue; names.push(name);
+      for (const p of ps) { const k = coKey(p.company) + '|' + p.name; const m0 = merged.get(k);
+        if (!m0) merged.set(k, p); else { Object.assign(m0.years, p.years); Object.assign(m0.sal, p.sal); if (!m0.account && p.account) { m0.bank = p.bank; m0.account = p.account; } } }
     }
-    if (!best) { toast('没在表里找到「2024年额外奖金」这样的表头，请看设置里的格式说明', 5000); return; }
+    const best = { name: names.join('、'), ps: [...merged.values()] };
+    best.n = best.ps.reduce((a, p) => a + Object.keys(p.years).length, 0);
+    best.ns = best.ps.reduce((a, p) => a + Object.keys(p.sal).length, 0);
+    if (!best.ps.length) { toast('没在表里找到「2024年额外奖金」或「2024年月薪」这样的表头', 5000); return; }
     const cos = [...new Set(best.ps.map(p => p.company))];
-    const ys = [...new Set(best.ps.flatMap(p => Object.keys(p.years)))].sort();
-    if (!confirm(`从「${best.name}」读到：\n${cos.length} 家公司（${cos.join('、')}）\n${best.ps.length} 人，${best.n} 笔记录（${ys.join('、')} 年）\n\n导入吗？同一公司里同名的人会更新，不会重复。`)) return;
+    const ys = [...new Set(best.ps.flatMap(p => Object.keys(p.years).concat(Object.keys(p.sal))))].sort();
+    if (!confirm(`从「${best.name}」读到：\n${cos.length} 家公司（${cos.join('、')}）\n${best.ps.length} 人，${best.n} 笔奖金${best.ns ? `、${best.ns} 笔月薪` : ''}（${ys.join('、')} 年）\n\n导入吗？同一公司里同名的人会更新，不会重复。`)) return;
     // reuse the spelling of a company that already exists ("PANYARAKSA" → "Panyaraksa")
     const known = new Map(people().map(p => [coKey(p.company), p.company]));
     best.ps.forEach(p => { const k = coKey(p.company); if (known.has(k)) p.company = known.get(k); else known.set(k, p.company); });
@@ -1082,6 +1216,7 @@ async function importXlsx(file) {
       if (p.bank) d.bank = p.bank; if (p.account) d.account = p.account;
       put('emp:' + pid, d); ex ? upd++ : add++;
       for (const [y, r] of Object.entries(p.years)) { put(`yr:${pid}:${y}`, Object.assign({}, bonus(pid, y) || {}, r)); if (dateWarn(r, +y)) warn++; }
+      for (const [y, a] of Object.entries(p.sal)) put(`sal:${pid}:${y}`, Object.assign({}, salary(pid, y) || {}, { amount: a }));
     }
     curYear = +ys[ys.length - 1]; tab = 'year'; $$('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === 'year'));
     render();
@@ -1108,6 +1243,21 @@ async function exportXlsx() {
     const ws = X.utils.aoa_to_sheet(rows);
     ws['!cols'] = [{ wch: 4 }, { wch: 26 }, { wch: 20 }, ...ys.flatMap(() => [{ wch: 14 }, { wch: 12 }])];
     X.utils.book_append_sheet(wb, ws, '额外奖金');
+    const sys = [...new Set([...allIds()].filter(id => id.startsWith('sal:') && rec(id)).map(id => +id.split(':')[2]))].sort((a, b) => a - b);
+    if (sys.length) {
+      const srows = [];
+      for (const c of companies()) {
+        const ps = all.filter(p => (p.company || '') === c && sys.some(y => salary(p.id, y)));
+        if (!ps.length) continue;
+        srows.push(['', c, ...sys.map(y => `${y}年月薪`)]);
+        ps.forEach((p, i) => srows.push([i + 1, p.name, ...sys.map(y => { const r = salary(p.id, y); return r && r.amount != null ? r.amount : ''; })]));
+        srows.push(['', 'Total（每月）', ...sys.map(y => ps.reduce((a, p) => a + ((salaryAt(p.id, y) || {}).amount || 0), 0))]);
+        srows.push([]);
+      }
+      const ws2 = X.utils.aoa_to_sheet(srows);
+      ws2['!cols'] = [{ wch: 4 }, { wch: 26 }, ...sys.map(() => ({ wch: 14 }))];
+      X.utils.book_append_sheet(wb, ws2, '工资');
+    }
     X.writeFile(wb, `员工奖金_${todayIso()}.xlsx`);
   } catch (e) { toast(e.message); }
 }
